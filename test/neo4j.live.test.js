@@ -61,9 +61,10 @@ async function query(statement) {
 }
 
 function generateStatements(t) {
-  const result = runCli(t, [fixture('tree', 'App.jsx'), '--cypher', '--quiet', '--json-only']);
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--cypher', '--quiet', '--json-only', '--components-only']);
   assert.equal(result.status, 0);
-  const script = fs.readFileSync(path.join(result.cwd, 'graph.cypher'), 'utf8');
+  const cypherFile = fs.readdirSync(result.cwd).find(file => file.endsWith('.cypher'));
+  const script = fs.readFileSync(path.join(result.cwd, cypherFile), 'utf8');
   const lines = script.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('//'));
   assert.ok(lines.length > 0);
   for (const line of lines) {

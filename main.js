@@ -16,136 +16,155 @@ function logTree(componentData, depth = 0) {
   }
 }
 
-/**
- * Resolve an import path to an actual file path
- * Handles: .js, .jsx, .tsx, .ts files and index files in directories
- */
-const resolveImportPath = (importMap, childName, basePath, debug = false) => {
-  // <Mod.Inner /> is recorded as 'Mod.Inner'; the import is bound to 'Mod'
-  const importName = childName.includes('.') ? childName.split('.')[0] : childName;
-  if (!importMap[importName]) {
-    if (debug) console.debug(`  [DEBUG] Child '${childName}' not found in importMap`);
+const COMPONENT_EXTENSIONS = ['.jsx', '.js', '.tsx', '.ts'];
+const SOURCE_EXTENSIONS = [...COMPONENT_EXTENSIONS, '.mjs', '.cjs', '.mts', '.cts'];
+const isRelativeImport = source => /^(?:\.\.?(?:\/|$))/.test(source);
+
+function resolveImportPath(source, basePath, { componentsOnly, debug }, child) {
+  if (!source) {
+    if (debug && child) console.debug(`  [DEBUG] Child '${child}' not found in importMap`);
     return null;
   }
+  if (!componentsOnly && !isRelativeImport(source)) return null;
 
-  const relativePath = importMap[importName];
+  const label = child || source;
 
-  // Handle absolute or relative paths
-  let resolvedPath;
-  if (path.isAbsolute(relativePath)) {
-    resolvedPath = relativePath;
-  } else {
-    resolvedPath = path.resolve(basePath, relativePath);
+  const resolvedPath = path.resolve(basePath, source);
+  if (debug) console.debug(`  [DEBUG] Resolved '${label}' -> ${resolvedPath}`);
+
+  const stats = fs.statSync(resolvedPath, { throwIfNoEntry: false });
+  if (stats?.isFile()) {
+    return componentsOnly || SOURCE_EXTENSIONS.includes(path.extname(resolvedPath)) ? resolvedPath : null;
   }
 
-  if (debug) console.debug(`  [DEBUG] Resolved '${childName}' -> ${resolvedPath}`);
-
-  // Check if it's a direct file
-  if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
-    return resolvedPath;
+  if (!componentsOnly && !stats?.isDirectory() && path.extname(resolvedPath)) return null;
+  const extensions = componentsOnly ? COMPONENT_EXTENSIONS : SOURCE_EXTENSIONS;
+  const findFile = candidates => candidates.find(candidate => componentsOnly
+    ? fs.existsSync(candidate)
+    : fs.statSync(candidate, { throwIfNoEntry: false })?.isFile());
+  const withExtension = findFile(extensions.map(ext => resolvedPath + ext));
+  if (withExtension) {
+    if (debug) console.debug(`  [DEBUG] Found with extension: ${withExtension}`);
+    return withExtension;
   }
-
-  // Try adding extensions
-  const extensions = ['.jsx', '.js', '.tsx', '.ts'];
-  for (const ext of extensions) {
-    const pathWithExt = `${resolvedPath}${ext}`;
-    if (fs.existsSync(pathWithExt)) {
-      if (debug) console.debug(`  [DEBUG] Found with extension: ${pathWithExt}`);
-      return pathWithExt;
+  if (stats?.isDirectory()) {
+    const index = findFile(extensions.map(ext => path.join(resolvedPath, `index${ext}`)));
+    if (index) {
+      if (debug) console.debug(`  [DEBUG] Found index file: ${index}`);
+      return index;
     }
   }
 
-  // Try index files in directory
-  if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isDirectory()) {
-    for (const ext of extensions) {
-      const indexPath = path.join(resolvedPath, `index${ext}`);
-      if (fs.existsSync(indexPath)) {
-        if (debug) console.debug(`  [DEBUG] Found index file: ${indexPath}`);
-        return indexPath;
-      }
-    }
-  }
-
-  if (debug) console.debug(`  [DEBUG] No file found for '${childName}'`);
+  if (debug) console.debug(`  [DEBUG] No file found for '${label}'`);
   return null;
-};
+}
 
-function analyzeComponent(
-  filePath,
-  depth = 0,
-  globalData = { components: [] },
-  visitedFiles = new Set(),
-  debug = false,
-  quiet = false,
-  referencedName = null
-) {
-  // Prevent circular imports
-  const absolutePath = path.resolve(filePath);
-  if (visitedFiles.has(absolutePath)) {
-    if (debug) console.debug(`  [DEBUG] Circular import detected: ${absolutePath}`);
-    console.warn(`⚠️  Circular import detected: ${path.basename(absolutePath)}`);
-    return globalData;
-  }
-  visitedFiles.add(absolutePath);
+function analyzeComponent(entryPath, config) {
+  const { componentsOnly, debug, quiet } = config;
+  const records = new Map();
+  const activeFiles = new Set();
+  const componentFiles = new Map([[entryPath, null]]);
+  const imports = [];
 
-  try {
-    // Validate file exists and is readable
-    if (!fs.existsSync(absolutePath)) {
-      console.error(`✗ File not found: ${absolutePath}`);
-      return globalData;
+  function visit(filePath, depth = 0) {
+    if (records.has(filePath) || activeFiles.has(filePath)) {
+      if (componentsOnly || activeFiles.has(filePath)) {
+        if (debug) console.debug(`  [DEBUG] Circular import detected: ${filePath}`);
+        console.warn(`⚠️  Circular import detected: ${path.basename(filePath)}`);
+      }
+      return;
     }
+    activeFiles.add(filePath);
 
-    const stats = fs.statSync(absolutePath);
-    if (!stats.isFile()) {
-      console.error(`✗ Not a file: ${absolutePath}`);
-      return globalData;
-    }
+    try {
+      if (!fs.existsSync(filePath)) {
+        console.error(`✗ File not found: ${filePath}`);
+        return;
+      }
+      if (!fs.statSync(filePath).isFile()) {
+        console.error(`✗ Not a file: ${filePath}`);
+        return;
+      }
 
-    const fileContent = fs.readFileSync(absolutePath, 'utf-8');
-    const componentData = parseComponentForStateAndRedux(fileContent, [], absolutePath);
+      const fileContent = fs.readFileSync(filePath, 'utf-8');
+      const { importSources = [], hasJsx, ...data } = parseComponentForStateAndRedux(
+        fileContent, [], filePath, !componentsOnly
+      );
+      if (hasJsx && !componentFiles.has(filePath)) componentFiles.set(filePath, null);
+      records.set(filePath, data);
 
-    // Handle parsing errors gracefully
-    if (componentData.error) {
-      console.warn(`⚠️  Parse error in ${path.basename(absolutePath)}: ${componentData.error}`);
-      // Name the failed record for the component the parent referenced, so the parent's edge lands on it
-      if (referencedName) componentData.name = referencedName;
-      globalData.components.push(componentData);
-      return globalData;
-    }
+      if (data.error) {
+        console.warn(`⚠️  Parse error in ${path.basename(filePath)}: ${data.error}`);
+        return;
+      }
 
-    // Log the ASCII tree representation
-    if (!quiet) logTree(componentData, depth);
+      if (!quiet) {
+        if (componentsOnly || componentFiles.has(filePath)) logTree(data, depth);
+        else console.log(`${'  '.repeat(depth)}- ${path.basename(filePath)} (module)`);
+      }
 
-    // Add component data to the global structure
-    globalData.components.push(componentData);
+      const basePath = path.dirname(filePath);
+      const resolved = new Map();
+      const resolve = (source, child) => {
+        if (componentsOnly) return resolveImportPath(source, basePath, config, child);
+        if (!resolved.has(source)) resolved.set(source, resolveImportPath(source, basePath, config, child));
+        return resolved.get(source);
+      };
+      const renderTargets = {};
+      const childPaths = new Set();
 
-    // Recursively parse children
-    const basePath = path.dirname(absolutePath);
-    if (componentData.children && Array.isArray(componentData.children)) {
-      componentData.children.forEach(child => {
+      for (const child of data.children) {
         if (debug) console.debug(`Processing child: ${child}`);
-        const childPath = resolveImportPath(componentData.importMap, child, basePath, debug);
-        if (childPath) {
-          analyzeComponent(childPath, depth + 1, globalData, visitedFiles, debug, quiet, child);
+        // <Mod.Inner /> is recorded as 'Mod.Inner'; the import is bound to 'Mod'.
+        const importName = child.split('.')[0];
+        const target = resolve(data.importMap[importName], child);
+        if (target) {
+          if (!componentFiles.get(target)) componentFiles.set(target, child);
+          renderTargets[child] = target;
+          childPaths.add(target);
+          visit(target, depth + 1);
         } else {
-          const suggestions = Object.entries(componentData.importMap)
-            .map(([name, imp]) => `${name} -> ${imp}`)
-            .join('\n    ');
-          console.warn(
-            `⚠️  Could not resolve component '${child}' from ${path.basename(absolutePath)}`
-          );
-          if (debug && suggestions) {
-            console.debug(`    Available imports:\n    ${suggestions}`);
+          console.warn(`⚠️  Could not resolve component '${child}' from ${path.basename(filePath)}`);
+          if (debug && Object.keys(data.importMap).length) {
+            const suggestions = Object.entries(data.importMap).map(([name, imp]) => `${name} -> ${imp}`);
+            console.debug(`    Available imports:\n    ${suggestions.join('\n    ')}`);
           }
         }
-      });
+      }
+
+      if (componentsOnly) return;
+      if (childPaths.size) data.renderTargets = renderTargets;
+      const targets = new Set(importSources.map(source => resolve(source)).filter(Boolean));
+      for (const target of targets) {
+        imports.push({ source: filePath, target });
+        if (!childPaths.has(target)) visit(target, depth + 1);
+      }
+    } catch (error) {
+      console.error(`✗ Error analyzing ${path.basename(filePath)}: ${error.message}`);
+      if (debug) console.error(error.stack);
+    } finally {
+      activeFiles.delete(filePath);
     }
-  } catch (error) {
-    console.error(`✗ Error analyzing ${path.basename(filePath)}: ${error.message}`);
-    if (debug) console.error(error.stack);
   }
 
-  return globalData;
+  visit(entryPath);
+  const components = [];
+  const modules = [];
+  for (const [filePath, data] of records) {
+    if (componentFiles.has(filePath)) {
+      const referencedName = componentFiles.get(filePath);
+      if (data.error && referencedName) data.name = referencedName;
+      components.push(data);
+    } else {
+      const name = data.name === 'Unknown' || data.error ? path.parse(filePath).name : data.name;
+      modules.push({ name, filePath, ...(data.error && { error: data.error }) });
+    }
+  }
+  return componentsOnly ? { components } : {
+    components,
+    modules,
+    imports: imports.filter(({ target }) => records.has(target)),
+  };
 }
 
 function parseArgs() {
@@ -155,6 +174,7 @@ function parseArgs() {
     debug: false,
     quiet: false,
     cypher: false,
+    componentsOnly: false,
     outputFormat: 'both', // 'both', 'json', 'graph'
   };
 
@@ -163,6 +183,8 @@ function parseArgs() {
       config.debug = true;
     } else if (args[i] === '--quiet') {
       config.quiet = true;
+    } else if (args[i] === '--components-only') {
+      config.componentsOnly = true;
     } else if (args[i] === '--cypher') {
       config.cypher = true;
     } else if (args[i] === '--json-only') {
@@ -177,6 +199,14 @@ function parseArgs() {
   return config;
 }
 
+function graphOutputStem(entryPath, entryComponent) {
+  const name = entryComponent && !entryComponent.error && entryComponent.name !== 'Unknown'
+    ? entryComponent.name
+    : path.parse(entryPath).name;
+  const safeName = name.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 100);
+  return safeName || 'component';
+}
+
 function printUsage() {
   console.log(`
 Usage: node main.js <component-file-path> [options]
@@ -186,7 +216,8 @@ Options:
   --quiet          Suppress console output during analysis
   --json-only      Output only JSON, skip graph generation
   --graph-only     Generate only the graph, skip JSON output
-  --cypher         Also write graph.cypher, a Cypher script for Neo4j
+  --components-only Follow only imports used as JSX children
+  --cypher         Also write a Cypher script for Neo4j
 
 Examples:
   node main.js ./src/components/App.jsx
@@ -217,7 +248,7 @@ if (!config.quiet && config.outputFormat !== 'graph') {
   console.log('Analyzing component structure...\n');
 }
 
-const allComponents = analyzeComponent(componentFilePath, 0, { components: [] }, new Set(), config.debug, config.quiet);
+const allComponents = analyzeComponent(componentFilePath, config);
 
 if (!config.quiet && config.outputFormat !== 'graph') {
   console.log('\n' + '='.repeat(50));
@@ -231,19 +262,21 @@ if (config.outputFormat === 'json' || config.outputFormat === 'both') {
   console.log(JSON.stringify(allComponents, null, 2));
 }
 
+const outputStem = graphOutputStem(componentFilePath, allComponents.components[0]);
+
 // Generate graph if requested
 if (config.outputFormat === 'graph' || config.outputFormat === 'both') {
   if (!config.quiet) {
     console.log('\nGenerating graph...');
   }
-  generateGraph(allComponents, config.quiet);
+  generateGraph(allComponents, config.quiet, outputStem);
 }
 
 if (config.cypher) {
-  writeCypher(allComponents, config.quiet);
+  writeCypher(allComponents, config.quiet, outputStem);
 }
 
 // Exit 2: some file failed to parse (1 is a usage error or a missing input file). All output is already written.
-if (allComponents.components.some(component => component.error)) {
+if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) {
   process.exitCode = 2;
 }

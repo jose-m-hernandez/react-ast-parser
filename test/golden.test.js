@@ -15,7 +15,7 @@ const { fixture, runCli, normalizePaths } = require('./helpers');
 const GOLDEN = fixture('tree.expected.json');
 
 test('full JSON for the tree fixture matches the golden file', (t) => {
-  const result = runCli(t, [fixture('tree', 'App.jsx'), '--json-only', '--quiet']);
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--json-only', '--quiet', '--components-only']);
   assert.equal(result.status, 0);
   const actual = normalizePaths(JSON.parse(result.stdout));
 

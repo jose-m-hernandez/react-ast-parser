@@ -44,11 +44,12 @@ function unescape(raw) {
 function cypherFor(t, fixtureName, extra = [], expectedStatus = 0) {
   const result = runCli(t, [fixture(fixtureName, 'App.jsx'), '--cypher', '--quiet', '--json-only', ...extra]);
   assert.equal(result.status, expectedStatus);
-  return fs.readFileSync(path.join(result.cwd, 'graph.cypher'), 'utf8');
+  const cypherFile = fs.readdirSync(result.cwd).find(file => file.endsWith('.cypher'));
+  return fs.readFileSync(path.join(result.cwd, cypherFile), 'utf8');
 }
 
-test('graph.cypher for the tree fixture matches the golden file', (t) => {
-  const actual = cypherFor(t, 'tree');
+test('Cypher for the tree fixture matches the golden file', (t) => {
+  const actual = cypherFor(t, 'tree', ['--components-only']);
   if (process.env.UPDATE_GOLDEN) fs.writeFileSync(GOLDEN, actual);
   assert.equal(actual, fs.readFileSync(GOLDEN, 'utf8'));
 });
@@ -122,26 +123,27 @@ test('an unresolved child is a Component with no file property', (t) => {
   assert.match(script, /^MERGE \(n:Component \{name: 'Ghost'\}\) SET n\.parseError = false REMOVE n\.file, n\.state;$/m);
 });
 
-test('--cypher --quiet --json-only gives exactly the JSON on stdout, writes graph.cypher and no graph.dot', (t) => {
+test('--cypher --quiet --json-only gives exactly the JSON on stdout and writes only Cypher', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--cypher', '--quiet', '--json-only']);
   assert.equal(result.status, 0);
   assert.ok(result.stdout.startsWith('{\n'));
   assert.equal(JSON.parse(result.stdout).components.length, 4);
-  assert.equal(fs.existsSync(path.join(result.cwd, 'graph.cypher')), true);
-  assert.equal(fs.existsSync(path.join(result.cwd, 'graph.dot')), false);
+  assert.deepEqual(fs.readdirSync(result.cwd), ['App.cypher']);
 });
 
-test('--cypher alone also writes graph.dot and says so on stdout', (t) => {
+test('--cypher alone also writes DOT and reports the Cypher filename on stdout', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--cypher']);
   assert.equal(result.status, 0);
-  assert.equal(fs.existsSync(path.join(result.cwd, 'graph.cypher')), true);
-  assert.equal(fs.existsSync(path.join(result.cwd, 'graph.dot')), true);
-  assert.match(result.stdout, /✓ Generated graph\.cypher\n/);
+  const files = fs.readdirSync(result.cwd);
+  const cypherFile = files.find(file => file.endsWith('.cypher'));
+  assert.ok(cypherFile);
+  assert.ok(files.includes(`${path.basename(cypherFile, '.cypher')}.dot`));
+  assert.ok(result.stdout.split('\n').includes(`✓ Generated ${cypherFile}`));
 });
 
-test('without --cypher no graph.cypher is written', (t) => {
+test('without --cypher no Cypher is written', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--quiet']);
-  assert.equal(fs.existsSync(path.join(result.cwd, 'graph.cypher')), false);
+  assert.ok(!fs.readdirSync(result.cwd).some(file => file.endsWith('.cypher')));
 });
 
 test('two runs give byte-identical output', (t) => {

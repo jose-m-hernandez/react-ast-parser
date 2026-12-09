@@ -110,19 +110,19 @@ test('hook state is appended after class property state', () => {
   assert.deepEqual(result.state, ['a', 'Hook: useState']);
 });
 
-test('connect with a block-bodied mapState function lists the returned keys', () => {
+test('connect with a block-bodied mapState function lists the store reads', () => {
   const result = parse(
     'function App() {}\nexport default connect(function (state) { return { user: state.user, theme: state.theme }; })(App);'
   );
   assert.deepEqual(result.reduxProps, ['user', 'theme']);
 });
 
-test('connect with an arrow mapState and a block body lists the returned keys', () => {
+test('connect with an arrow mapState and a block body lists the store reads', () => {
   const result = parse('function App() {}\nexport default connect(state => { return { user: state.user }; })(App);');
   assert.deepEqual(result.reduxProps, ['user']);
 });
 
-test('connect with an implicit-return arrow mapState records the object keys', () => {
+test('connect with an implicit-return arrow mapState records the store reads', () => {
   const result = parse('function App() {}\nexport default connect(state => ({ user: state.user, theme: state.theme }))(App);');
   assert.deepEqual(result.reduxProps, ['user', 'theme']);
 });
@@ -141,7 +141,7 @@ test('connect with mapState passed by name resolves a function declaration, even
   assert.deepEqual(result.reduxProps, ['a', 'b']);
 });
 
-test('connect mapState with returns inside if/else, switch and try collects every returned object', () => {
+test('connect mapState preserves output keys and guard reads across if/else, switch and try', () => {
   const mixed = parse('connect(s => { if (s.a) { return { a: 1 }; } return { b: 2 }; })(App);');
   assert.deepEqual(mixed.reduxProps, ['a', 'b']);
   const nested = parse('connect(s => { if (s.a) { return { a: 1, c: 3 }; } else { return { b: 2, a: 4 }; } })(App);');
@@ -149,7 +149,7 @@ test('connect mapState with returns inside if/else, switch and try collects ever
   const other = parse(
     'connect(function (s) { switch (s.k) { case 1: return { x: 1 }; default: try { return { y: 2 }; } catch (e) { return { z: 3 }; } } })(App);'
   );
-  assert.deepEqual(other.reduxProps, ['x', 'y', 'z']);
+  assert.deepEqual(other.reduxProps, ['x', 'y', 'z', 'k']);
 });
 
 test('connect mapDispatch with nested returns collects every returned object', () => {
@@ -157,9 +157,9 @@ test('connect mapDispatch with nested returns collects every returned object', (
   assert.deepEqual(result.actions, ['a', 'b']);
 });
 
-test('a return inside a nested function is not counted', () => {
+test('store reads inside a nested function are not counted', () => {
   const result = parse(
-    'connect(s => { const pick = k => { return { inner: k }; }; function h() { return { inner2: 1 }; } return { outer: pick(s) }; })(App);'
+    'connect(s => { const pick = k => { return { inner: k }; }; function h() { return { inner2: s.inner2 }; } return { outer: pick(s.outer) }; })(App);'
   );
   assert.deepEqual(result.reduxProps, ['outer']);
   assert.deepEqual(
@@ -207,7 +207,71 @@ test('useSelector records the store path it reads and useDispatch records nothin
 });
 
 test('useSelector with a nested member chain records the dotted path', () => {
-  assert.deepEqual(parse('function C() { useSelector(s => s.posts.items); }').reduxProps, ['posts.items']);
+  assert.deepEqual(
+    parse('function Forecast() { useSelector(s => s.weather.daily); }').reduxProps,
+    ['weather.daily']
+  );
+});
+
+test('useSelector records paths from parameter and local destructuring', () => {
+  const result = parse(`function Forecast() {
+    useSelector(({ weather: { hourly: rows } }) => rows);
+    useSelector(state => {
+      const { alerts: notices } = state.weather;
+      return notices;
+    });
+  }`);
+  assert.deepEqual(result.reduxProps, ['weather.hourly', 'weather.alerts']);
+});
+
+test('connect records a nested store path rather than its output prop alias', () => {
+  const result = parse(`function Forecast() {}
+    connect(state => ({ outlook: state.weather.daily }))(Forecast);`);
+  assert.deepEqual(result.reduxProps, ['weather.daily']);
+});
+
+test('connect keeps a selector prop alongside another prop’s static store path', () => {
+  const result = parse('connect(state => ({ items: getItems(state), title: state.page.title }))(App);');
+  assert.deepEqual(result.reduxProps, ['items', 'page.title']);
+});
+
+test('connect keeps the output prop for a dynamic computed store read', () => {
+  const result = parse('connect(state => ({ item: state.byId[id] }))(App);');
+  assert.deepEqual(result.reduxProps, ['item']);
+  assert.deepEqual(
+    parse('connect(state => ({ item: state.byId["first"]?.value }))(App);').reduxProps,
+    ['byId.first.value']
+  );
+});
+
+test('connect keeps each output prop when all store reads are through selector calls', () => {
+  const result = parse(`connect(state => ({
+    items: getItems(state),
+    details: { ...getDetails(state) },
+  }))(App);`);
+  assert.deepEqual(result.reduxProps, ['items', 'details']);
+});
+
+test('connect preserves a fallback from one return even when the same prop has a path in another', () => {
+  const result = parse(`connect(state => state.ready
+    ? { title: state.page.title }
+    : { title: selectTitle(state) })(App);`);
+  assert.deepEqual(result.reduxProps, ['page.title', 'title', 'ready']);
+});
+
+test('connect attributes destructured store paths to the props that use them', () => {
+  const result = parse(`connect(({ page, lists }) => {
+    const { title } = page;
+    return { heading: title, items: selectItems(lists) };
+  })(App);`);
+  assert.deepEqual(result.reduxProps, ['page.title', 'lists']);
+});
+
+test('connect preserves legacy keys for literals and ownProps values', () => {
+  const result = parse(`connect((state, ownProps) => ({
+    enabled: true, id: ownProps.id, heading: state.page.title,
+  }))(App);`);
+  assert.deepEqual(result.reduxProps, ['enabled', 'id', 'page.title']);
 });
 
 test('useSelector that is not a plain member chain records nothing', () => {

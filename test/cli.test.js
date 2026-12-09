@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { fixture, runCli, extractJson } = require('./helpers');
 
@@ -19,9 +21,9 @@ test('parent -> child -> grandchild tree resolves through relative imports', (t)
   assert.deepEqual(data.components[1].children, ['TodoItem']);
 });
 
-test('--json-only writes no graph.dot', (t) => {
+test('--json-only writes no graph files', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--json-only', '--quiet']);
-  assert.equal(require('node:fs').existsSync(path.join(result.cwd, 'graph.dot')), false);
+  assert.deepEqual(fs.readdirSync(result.cwd), []);
 });
 
 test('--json-only --quiet prints exactly the JSON document on stdout', (t) => {
@@ -37,11 +39,66 @@ test('--quiet alone prints exactly the JSON document on stdout', (t) => {
   assert.equal(JSON.parse(result.stdout).components.length, 4);
 });
 
-test('--graph-only --quiet prints nothing on stdout and writes graph.dot', (t) => {
+test('--graph-only --quiet prints nothing on stdout and writes DOT', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--graph-only', '--quiet']);
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '');
-  assert.equal(require('node:fs').existsSync(path.join(result.cwd, 'graph.dot')), true);
+  assert.ok(fs.readdirSync(result.cwd).some(file => file.endsWith('.dot')));
+});
+
+test('graph and Cypher filenames use the parsed entry component name', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const entry = path.join(cwd, 'entry.jsx');
+  fs.writeFileSync(entry, 'export default function Dashboard() { return <main />; }');
+  const result = runCli(t, [entry, '--graph-only', '--cypher'], cwd);
+  assert.equal(result.status, 0);
+  const expectedFiles = ['Dashboard.cypher', 'Dashboard.dot', 'entry.jsx'];
+  if (!result.stderr.includes('Graphviz is not installed')) expectedFiles.push('Dashboard.svg');
+  assert.deepEqual(fs.readdirSync(cwd).sort(), expectedFiles.sort());
+  assert.ok(result.stdout.split('\n').includes('✓ Generated Dashboard.cypher'));
+});
+
+test('same-named entries overwrite outputs when run in the same directory', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const first = path.join(cwd, 'first.jsx');
+  const second = path.join(cwd, 'second.jsx');
+  fs.writeFileSync(first, 'function Panel() { const [first] = useState(); return <div />; }');
+  fs.writeFileSync(second, 'function Panel() { const [second] = useState(); return <div />; }');
+
+  for (const [entry, state] of [[first, 'first'], [second, 'second'], [first, 'first']]) {
+    const result = runCli(t, [entry, '--graph-only', '--cypher', '--quiet'], cwd);
+    assert.equal(result.status, 0);
+    const expectedFiles = ['Panel.cypher', 'Panel.dot', 'first.jsx', 'second.jsx'];
+    if (!result.stderr.includes('Graphviz is not installed')) {
+      expectedFiles.push('Panel.svg');
+      assert.ok(fs.readFileSync(path.join(cwd, 'Panel.svg'), 'utf8').includes(`State: ${state}`));
+    }
+    assert.deepEqual(fs.readdirSync(cwd).sort(), expectedFiles.sort());
+    assert.ok(fs.readFileSync(path.join(cwd, 'Panel.dot'), 'utf8').includes(`State: ${state}`));
+    assert.ok(fs.readFileSync(path.join(cwd, 'Panel.cypher'), 'utf8').includes(`n.state = ['${state}']`));
+  }
+});
+
+test('the filename fallback sanitizes a leading hyphen and caps the stem', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const entry = path.join(cwd, `-entry ${'a'.repeat(100)}.jsx`);
+  fs.writeFileSync(entry, 'export default <main />;');
+  const result = runCli(t, [entry, '--json-only', '--cypher', '--quiet'], cwd);
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).components[0].name, 'Unknown');
+  assert.deepEqual(fs.readdirSync(cwd).filter(file => file.endsWith('.cypher')), [
+    `_entry_${'a'.repeat(93)}.cypher`,
+  ]);
+});
+
+test('an empty input basename gets a usable output stem', (t) => {
+  const root = path.parse(process.cwd()).root;
+  const result = runCli(t, [root, '--json-only', '--cypher', '--quiet']);
+  assert.match(result.stderr, /Not a file/);
+  assert.deepEqual(fs.readdirSync(result.cwd), ['component.cypher']);
 });
 
 test('without --quiet the tree and headings are still printed', (t) => {

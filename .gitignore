@@ -3,3 +3,8 @@
 *graph.dot
 node_modules
 *graph.cypher
+
+# Entry-named CLI output generated at the repo root
+/*.svg
+/*.dot
+/*.cypher
