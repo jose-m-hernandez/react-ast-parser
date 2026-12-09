@@ -13,61 +13,134 @@ function nameFromFilePath(filePath) {
 const isFunctionNode = node =>
   node?.type === 'FunctionExpression' || node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionDeclaration';
 
-// A function or arrow, or an identifier that resolves to one declared in this file
-function resolveFunction(arg, scope) {
-  if (arg?.type !== 'Identifier') return isFunctionNode(arg) ? arg : null;
-  const declaration = scope.getBinding(arg.name)?.path.node;
-  const fn = declaration?.type === 'VariableDeclarator' ? declaration.init : declaration;
-  return isFunctionNode(fn) ? fn : null;
+// A function path, or an identifier that resolves to one declared in this file
+function resolveFunction(arg) {
+  if (!arg?.isIdentifier()) return isFunctionNode(arg?.node) ? arg : null;
+  const declaration = arg.scope.getBinding(arg.node.name)?.path;
+  const fn = declaration?.isVariableDeclarator() ? declaration.get('init') : declaration;
+  return isFunctionNode(fn?.node) ? fn : null;
 }
 
 const objectKeys = objectExpression =>
   objectExpression.properties.filter(prop => prop.key?.name).map(prop => prop.key.name);
 
-const NESTED_FUNCTION_TYPES = [
-  'FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression',
-  'ObjectMethod', 'ClassMethod', 'ClassPrivateMethod',
-];
+function returnedObjects(fn, includeConditional = false) {
+  const objects = [];
+  function collect(expression) {
+    if (expression.isObjectExpression()) {
+      objects.push(expression);
+    } else if (includeConditional && expression.isConditionalExpression()) {
+      collect(expression.get('consequent'));
+      collect(expression.get('alternate'));
+    } else if (includeConditional && expression.isLogicalExpression()) {
+      if (expression.node.operator !== '&&') collect(expression.get('left'));
+      collect(expression.get('right'));
+    }
+  }
 
-// Collect every ObjectExpression returned in a function body, not descending into nested functions
-function collectReturnedObjects(node, found) {
-  if (!node || typeof node.type !== 'string') return;
-  if (NESTED_FUNCTION_TYPES.includes(node.type)) return;
-  if (node.type === 'ReturnStatement') {
-    if (node.argument?.type === 'ObjectExpression') found.push(node.argument);
+  const body = fn.get('body');
+  if (body.isBlockStatement()) {
+    body.traverse({
+      Function(path) { path.skip(); },
+      ReturnStatement(path) {
+        collect(path.get('argument'));
+        path.skip();
+      },
+    });
+  } else {
+    collect(body);
+  }
+  return objects;
+}
+
+function collectDestructuredPaths(pattern, prefix, report) {
+  if (pattern.type === 'AssignmentPattern') pattern = pattern.left;
+  if (pattern.type !== 'ObjectPattern') {
+    report(pattern, prefix);
     return;
   }
-  Object.values(node).forEach(value => {
-    if (Array.isArray(value)) value.forEach(child => collectReturnedObjects(child, found));
-    else if (value && typeof value === 'object') collectReturnedObjects(value, found);
-  });
+  for (const property of pattern.properties) {
+    if (property.type === 'ObjectProperty' && !property.computed && property.key.type === 'Identifier') {
+      collectDestructuredPaths(property.value, [...prefix, property.key.name], report);
+    }
+  }
 }
 
-// Union of the keys of every object a function returns (first-seen order), from a block body or a concise arrow body
-function returnedKeys(fn) {
-  const objects = [];
-  if (fn.body.type === 'BlockStatement') {
-    fn.body.body.forEach(statement => collectReturnedObjects(statement, objects));
-  } else if (fn.body.type === 'ObjectExpression') {
-    objects.push(fn.body);
+// Attribute each static read to its destination so connect can fall back per property.
+function visitStoreReads(fn, report, followBindings = false) {
+  function visitBinding(pattern, prefix, scope, source) {
+    if (followBindings && pattern.type === 'Identifier') {
+      const binding = scope.getBinding(pattern.name);
+      if (binding?.identifier === pattern && binding.constant && visitReferences(binding, prefix)) return;
+    }
+    if (prefix.length) report(source, prefix.join('.'));
   }
-  return [...new Set(objects.flatMap(objectKeys))];
+
+  function visitReferences(binding, prefix) {
+    const references = binding.referencePaths.filter(reference => reference.getFunctionParent() === fn);
+    for (const reference of references) {
+      const parts = [...prefix];
+      let read = reference;
+      while (read.key === 'object' && (read.parentPath.isMemberExpression() ||
+        (followBindings && read.parentPath.isOptionalMemberExpression()))) {
+        const { computed, property } = read.parentPath.node;
+        if (!computed && property.type === 'Identifier') parts.push(property.name);
+        else if (followBindings && (property.type === 'StringLiteral' || property.type === 'NumericLiteral')) {
+          parts.push(String(property.value));
+        } else {
+          if (followBindings) parts.length = 0;
+          break;
+        }
+        read = read.parentPath;
+      }
+      const parent = read.parentPath;
+      if (parent.isVariableDeclarator() && read.key === 'init') {
+        collectDestructuredPaths(parent.node.id, parts, (pattern, path) => {
+          visitBinding(pattern, path, parent.scope, read);
+        });
+      } else if (parts.length && !(parent.isAssignmentExpression({ operator: '=' }) && read.key === 'left')) {
+        report(read, parts.join('.'));
+      }
+    }
+    return references.length > 0;
+  }
+
+  const firstParam = fn.node.params[0];
+  const param = firstParam?.type === 'AssignmentPattern' ? firstParam.left : firstParam;
+  if (param?.type === 'ObjectPattern') {
+    collectDestructuredPaths(param, [], (pattern, path) => visitBinding(pattern, path, fn.scope, fn));
+  } else if (param?.type === 'Identifier') {
+    visitReferences(fn.scope.getBinding(param.name), []);
+  }
 }
 
-// Dotted path after the parameter for a selector like `s => s.posts.items`; '' when it is not a plain member chain
-function selectorPath(fn) {
-  const param = fn.params[0];
-  if (param?.type !== 'Identifier') return '';
-  let body = fn.body;
-  if (body.type === 'BlockStatement') {
-    body = body.body.length === 1 && body.body[0].type === 'ReturnStatement' ? body.body[0].argument : null;
+function connectStorePaths(fn) {
+  const properties = new Map();
+  for (const object of returnedObjects(fn, true)) {
+    for (const property of object.get('properties')) properties.set(property.node, new Set());
   }
-  const parts = [];
-  while (body?.type === 'MemberExpression' && !body.computed && body.property.type === 'Identifier') {
-    parts.unshift(body.property.name);
-    body = body.object;
+
+  const otherReads = new Set();
+  visitStoreReads(fn, (read, storePath) => {
+    let value = read;
+    while (value.parentPath && !properties.has(value.parentPath.node)) value = value.parentPath;
+    if (value.key === 'value' && value.parentPath) properties.get(value.parentPath.node).add(storePath);
+    else otherReads.add(storePath);
+  }, true);
+
+  const found = new Set();
+  for (const [property, paths] of properties) {
+    if (paths.size) {
+      for (const path of paths) found.add(path);
+    } else if (property.key) {
+      // Keep the legacy output key when its value has no attributable static path.
+      const { key } = property;
+      if (key.name) found.add(key.name);
+      else if (key.type === 'StringLiteral' || key.type === 'NumericLiteral') found.add(String(key.value));
+    }
   }
-  return body?.type === 'Identifier' && body.name === param.name ? parts.join('.') : '';
+  for (const path of otherReads) found.add(path);
+  return found;
 }
 
 // Dotted name of a JSX element name: Mod.Inner, A.B.C
@@ -80,7 +153,7 @@ function jsxMemberName(node) {
   return undefined;
 }
 
-function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePath = '') {
+function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePath = '', collectImports = false) {
   try {
     const ast = parser.parse(fileContent, {
       sourceType: 'module',
@@ -90,13 +163,15 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
     });
 
     let state = null;
-    let reduxProps = [];
+    const reduxProps = new Set();
     let actions = [];
     let componentName = '';
     let capitalisedName = ''; // first named declaration starting with A-Z; wins over componentName
     const childrenSet = new Set(); // Use Set to prevent duplicates
     let props = {};
     const importMap = {}; // Track import paths
+    const importSources = new Set();
+    let hasJsx = false;
     let hookState = []; // Track useState/useReducer
 
     traverse(ast, {
@@ -161,17 +236,17 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
         if (callee.type === 'Identifier') {
           // Redux connect handling
           if (callee.name === 'connect') {
-            const mapStateToProps = resolveFunction(path.node.arguments[0], path.scope);
+            const mapStateToProps = resolveFunction(path.get('arguments')[0]);
             if (mapStateToProps) {
-              reduxProps = [...new Set([...reduxProps, ...returnedKeys(mapStateToProps)])];
+              for (const key of connectStorePaths(mapStateToProps)) reduxProps.add(key);
             }
             const mapDispatchToProps = path.node.arguments[1];
             if (mapDispatchToProps?.type === 'ObjectExpression') {
               actions = objectKeys(mapDispatchToProps);
             } else {
-              const mapDispatch = resolveFunction(mapDispatchToProps, path.scope);
+              const mapDispatch = resolveFunction(path.get('arguments')[1]);
               if (mapDispatch) {
-                actions = returnedKeys(mapDispatch);
+                actions = [...new Set(returnedObjects(mapDispatch).flatMap(object => objectKeys(object.node)))];
               }
             }
           }
@@ -185,15 +260,17 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
           }
           // Redux hooks: useSelector records the store path it reads; useDispatch records nothing
           else if (callee.name === 'useSelector') {
-            const selector = resolveFunction(path.node.arguments[0], path.scope);
-            const selected = selector ? selectorPath(selector) : '';
-            if (selected) reduxProps = [...new Set([...reduxProps, selected])];
+            const selector = resolveFunction(path.get('arguments')[0]);
+            if (selector) {
+              visitStoreReads(selector, (_read, storePath) => reduxProps.add(storePath));
+            }
           }
         }
       },
 
       ImportDeclaration(path) {
         const importedModule = path.node.source.value;
+        importSources.add(importedModule);
         path.node.specifiers.forEach(specifier => {
           if (specifier.type === 'ImportDefaultSpecifier' || specifier.type === 'ImportNamespaceSpecifier') {
             importMap[specifier.local.name] = importedModule;
@@ -204,7 +281,12 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
         });
       },
 
+      'ExportNamedDeclaration|ExportAllDeclaration'(path) {
+        if (path.node.source) importSources.add(path.node.source.value);
+      },
+
       JSXElement(path) {
+        hasJsx = true;
         const elementName = path.node.openingElement.name;
         let childName;
 
@@ -242,9 +324,8 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
         props[childName] = [...new Set([...props[childName], ...childProps])];
       },
 
-      JSXFragment(path) {
-        // Handle React fragments - look for child elements within them
-        // Fragments don't contribute to dependency tracking themselves
+      JSXFragment() {
+        hasJsx = true;
       }
     });
 
@@ -257,12 +338,13 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
     return {
       name: capitalisedName || componentName || 'Unknown',
       state,
-      reduxProps: reduxProps.length > 0 ? reduxProps : [],
+      reduxProps: [...reduxProps],
       actions: actions.length > 0 ? actions : [],
       children: Array.from(childrenSet), // Convert Set to array
       props,
       importMap,
       filePath,
+      ...(collectImports && { importSources: [...importSources], hasJsx }),
     };
   } catch (error) {
     console.error(`Error parsing file ${filePath}: ${error.message}`);

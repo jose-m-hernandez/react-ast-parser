@@ -1,8 +1,7 @@
 'use strict';
 
 // Shared helpers for the characterization tests.
-// The CLI writes graph.dot into its working directory, so every CLI run gets
-// a fresh temp directory as cwd and nothing is ever written into the repo.
+// CLI tests use temporary working directories to keep generated files out of the repo.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -25,14 +24,16 @@ function removeDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-// Run `node main.js ...args` with a fresh temp directory as cwd.
-function runCli(t, args) {
-  const cwd = makeTempDir();
+// Run `node main.js ...args`, using a fresh temp directory by default.
+function runCli(t, args, cwd) {
+  if (!cwd) {
+    cwd = makeTempDir();
+    t.after(() => removeDir(cwd));
+  }
   const result = spawnSync(process.execPath, [MAIN, ...args], {
     cwd,
     encoding: 'utf8',
   });
-  t.after(() => removeDir(cwd));
   return { ...result, cwd };
 }
 
