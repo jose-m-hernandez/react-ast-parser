@@ -20,16 +20,116 @@ const COMPONENT_EXTENSIONS = ['.jsx', '.js', '.tsx', '.ts'];
 const SOURCE_EXTENSIONS = [...COMPONENT_EXTENSIONS, '.mjs', '.cjs', '.mts', '.cts'];
 const isRelativeImport = source => /^(?:\.\.?(?:\/|$))/.test(source);
 
-function resolveImportPath(source, basePath, { componentsOnly, debug }, child) {
+// tsconfig.json and jsconfig.json allow comments and trailing commas, which JSON.parse rejects.
+// Comments and commas are removed only outside strings; a comma before a closer is dropped.
+const CLOSER_AHEAD = /\s*[}\]]/y;
+function parseJsonc(text) {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      let end = i + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      out += text.slice(i, end + 1);
+      i = end;
+    } else if (ch === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+      out += '\n';
+    } else if (ch === '/' && text[i + 1] === '*') {
+      const close = text.indexOf('*/', i + 2);
+      i = close === -1 ? text.length : close + 1;
+      out += ' ';
+    } else if (ch === ',') {
+      CLOSER_AHEAD.lastIndex = i + 1;
+      if (!CLOSER_AHEAD.test(text)) out += ch;
+    } else {
+      out += ch;
+    }
+  }
+  return JSON.parse(out);
+}
+
+// The nearest tsconfig.json or jsconfig.json above the importing folder that declares compilerOptions.paths
+// (tsconfig first within one folder). A config without paths is passed over. `extends` is not followed,
+// so an alias declared only in a base config is not seen. TODO(alias-extends): follow it if a repo needs it.
+const aliasConfigs = new Map();
+function findPathAliases(start) {
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    for (const name of ['tsconfig.json', 'jsconfig.json']) {
+      const file = path.join(dir, name);
+      if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) continue;
+      let options;
+      try {
+        options = parseJsonc(fs.readFileSync(file, 'utf-8')).compilerOptions;
+      } catch (error) {
+        console.warn(`⚠️  Could not read ${file}: ${error.message}`);
+        continue;
+      }
+      if (options?.paths && typeof options.paths === 'object') {
+        // paths are relative to baseUrl when it is set, otherwise to the config's own folder (as TypeScript does).
+        return { base: options.baseUrl ? path.resolve(dir, options.baseUrl) : dir, paths: options.paths };
+      }
+    }
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+// Files an alias source can mean, or null when the source is not an alias. The longest matching pattern
+// wins, as in TypeScript. A source starting with '@/' is always treated as an alias, so one no pattern
+// covers comes back as an empty list and is reported as unresolved.
+function aliasTargetsFor(source, folder) {
+  // Relative and absolute paths are never mapped, even by a catch-all pattern such as "*" (as in TypeScript).
+  if (isRelativeImport(source) || path.isAbsolute(source)) return null;
+  if (!aliasConfigs.has(folder)) aliasConfigs.set(folder, findPathAliases(folder));
+  const config = aliasConfigs.get(folder);
+  let best = null;
+  for (const [pattern, targets] of Object.entries(config?.paths || {})) {
+    const star = pattern.indexOf('*');
+    const prefix = star === -1 ? pattern : pattern.slice(0, star);
+    const suffix = star === -1 ? '' : pattern.slice(star + 1);
+    const fits = star === -1
+      ? source === pattern
+      : source.length >= prefix.length + suffix.length && source.startsWith(prefix) && source.endsWith(suffix);
+    if (fits && (!best || prefix.length > best.prefix.length)) best = { star, prefix, suffix, targets };
+  }
+  if (!best) return source.startsWith('@/') ? [] : null;
+  const captured = best.star === -1 ? '' : source.slice(best.prefix.length, source.length - best.suffix.length);
+  if (!Array.isArray(best.targets)) return [];
+  return best.targets
+    .filter(target => typeof target === 'string')
+    // A replacement function, not a string: '$&' or '$1' in a captured name must stay literal.
+    .map(target => path.resolve(config.base, target.replace('*', () => captured)));
+}
+
+function resolveImportPath(source, basePath, config, child, importer) {
   if (!source) {
-    if (debug && child) console.debug(`  [DEBUG] Child '${child}' not found in importMap`);
+    if (config.debug && child) console.debug(`  [DEBUG] Child '${child}' not found in importMap`);
     return null;
   }
-  if (!componentsOnly && !isRelativeImport(source)) return null;
-
   const label = child || source;
 
-  const resolvedPath = path.resolve(basePath, source);
+  const aliasTargets = aliasTargetsFor(source, basePath);
+  if (aliasTargets) return resolveAlias(source, aliasTargets, importer, config, label);
+
+  if (!config.componentsOnly && !isRelativeImport(source)) return null;
+  return resolveFile(path.resolve(basePath, source), config, label);
+}
+
+function resolveAlias(source, targets, importer, config, label) {
+  for (const target of targets) {
+    const found = resolveFile(target, config, label);
+    if (found) return found;
+  }
+  // Styles, images and JSON behind an alias are skipped without a warning, as relative ones are.
+  const isAsset = targets.some(target => {
+    const ext = path.extname(target);
+    return Boolean(ext) && !SOURCE_EXTENSIONS.includes(ext) && fs.statSync(target, { throwIfNoEntry: false })?.isFile();
+  });
+  if (!isAsset) console.warn(`⚠️  Could not resolve alias '${source}' from ${importer}`);
+  return null;
+}
+
+function resolveFile(resolvedPath, { componentsOnly, debug }, label) {
   if (debug) console.debug(`  [DEBUG] Resolved '${label}' -> ${resolvedPath}`);
 
   const stats = fs.statSync(resolvedPath, { throwIfNoEntry: false });
@@ -104,10 +204,11 @@ function analyzeComponent(entryPath, config) {
       }
 
       const basePath = path.dirname(filePath);
+      const importer = path.basename(filePath);
       const resolved = new Map();
       const resolve = (source, child) => {
-        if (componentsOnly) return resolveImportPath(source, basePath, config, child);
-        if (!resolved.has(source)) resolved.set(source, resolveImportPath(source, basePath, config, child));
+        if (componentsOnly) return resolveImportPath(source, basePath, config, child, importer);
+        if (!resolved.has(source)) resolved.set(source, resolveImportPath(source, basePath, config, child, importer));
         return resolved.get(source);
       };
       const renderTargets = {};

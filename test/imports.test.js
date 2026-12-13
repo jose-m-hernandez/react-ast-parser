@@ -109,6 +109,33 @@ test('a module cycle retains both edges and a broken import still exits 2', (t) 
   assert.ok(imports.some(({ source, target }) => source === path.join(dir, 'second.js') && target === path.join(dir, 'first.js')));
 });
 
+test('an @/ alias follows the nearest jsconfig paths, skips assets, and warns about one that does not resolve', (t) => {
+  const dir = createProject(t, {
+    'jsconfig.json': '{\n  // invented project\n  "compilerOptions": { "paths": { "@/*": ["./src/*"] }, },\n}',
+    'src/Dashboard.jsx': `
+      import Tile from '@/components/Tile';
+      import { useCount } from '@/hooks';
+      import '@/theme.css';
+      import '@/nowhere';
+      export default function Dashboard() { return <Tile count={useCount()} />; }
+    `,
+    'src/components/Tile.jsx': 'export default function Tile() { return <div />; }',
+    'src/hooks.js': 'export const useCount = () => 1;',
+    'src/theme.css': 'body { color: red; }',
+  });
+  const result = runCli(t, [path.join(dir, 'src', 'Dashboard.jsx'), '--quiet', '--json-only']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /Could not resolve alias '@\/nowhere' from Dashboard\.jsx/);
+  assert.doesNotMatch(result.stderr, /theme|Could not resolve component/);
+  const { components, modules, imports } = JSON.parse(result.stdout);
+  assert.deepEqual(components.map(c => c.name), ['Dashboard', 'Tile']);
+  assert.deepEqual(modules.map(m => path.relative(dir, m.filePath)), ['src/hooks.js']);
+  const pairs = imports.map(({ source, target }) => [source, target].map(file => path.relative(dir, file)).join(' -> '));
+  assert.deepEqual(pairs.sort(), [
+    'src/Dashboard.jsx -> src/components/Tile.jsx', 'src/Dashboard.jsx -> src/hooks.js',
+  ]);
+});
+
 test('--components-only ignores an imported but unrendered broken module', (t) => {
   const dir = createProject(t, {
     'Dashboard.jsx': "import './broken'; import Panel from './Panel'; export default function Dashboard() { return <Panel />; }",

@@ -8,7 +8,7 @@ A CLI that maps React component dependencies from the Babel AST and draws them a
 
 ## What it does
 
-- Starts from one component file and recursively follows static relative imports, including side-effect imports and re-exports. It finds components, hooks, utilities, and other source modules. Use `--components-only` to follow only imports referenced by JSX children.
+- Starts from one component file and recursively follows static relative imports and `paths` aliases such as `@/*`, including side-effect imports and re-exports. It finds components, hooks, utilities, and other source modules. Use `--components-only` to follow only imports referenced by JSX children.
 - Reports, per component, the state it declares (class `state`, `useState`, `useReducer`), the Redux store keys it reads, the Redux actions it binds, its children, and the props it passes to each child.
 - Prints a text tree and JSON of that data, and writes a Graphviz graph named after the entry component. With `--cypher` it also writes a Cypher script for Neo4j (see "Graph database export").
 
@@ -161,8 +161,8 @@ It was run against Neo4j Community 2026.09.0 on a local machine on 2026-10-22.
 
 ## What it does not do
 
-- By default, import paths must start with `./` or `../` (including `.` and `..` for directory imports). The resolver accepts `.jsx`, `.js`, `.tsx`, `.ts`, `.mjs`, `.cjs`, `.mts`, and `.cts` files, including extensionless paths to those files and directories with an `index` file of those types. Assets such as styles, images, and JSON are skipped, as are package imports.
-- Path aliases (for example `@/components`) are not resolved.
+- By default, import paths that are not aliases must start with `./` or `../` (including `.` and `..` for directory imports). The resolver accepts `.jsx`, `.js`, `.tsx`, `.ts`, `.mjs`, `.cjs`, `.mts`, and `.cts` files, including extensionless paths to those files and directories with an `index` file of those types. Assets such as styles, images, and JSON are skipped, as are package imports.
+- Path aliases are resolved only from `compilerOptions.paths` (with `baseUrl` when set) in the nearest `tsconfig.json` or `jsconfig.json` that declares it, searched upward from the importing file. An alias declared only in a config that `extends` another file is not seen. Aliases such as `@/*` resolve to source files; a style, image or JSON behind one is skipped like a relative one.
 - Dynamic `import()` and `require()` are not followed.
 - A child whose import does not resolve is not analysed: it has no entry in the JSON `components` list and no state or children, though its parent still lists it and the graph still draws the arrow to it. The run prints a warning naming it.
 - Components are keyed by name, so two components with the same name in different files merge.
@@ -174,6 +174,7 @@ It was run against Neo4j Community 2026.09.0 on a local machine on 2026-10-22.
 - `Circular import detected: <file>`: a file imports, directly or through others, a file already on the current traversal path. The edge remains visible and the file is parsed once. With `--components-only`, the same warning also appears for shared children.
 - `Error parsing file <path>` and `Parse error in <file>`: Babel could not parse that file. It appears as a pink node in the graph and the run exits 2; every other file is still processed.
 - `Could not resolve component '<Name>'`: the import for that JSX element did not resolve to a file (see "What it does not do"). Run with `--debug` to see how each import was resolved and which imports were available.
+- `Could not resolve alias '<source>' from <file>`: an import that matches a `paths` alias, or starts with `@/`, resolves to no source file. An alias that points at a style, image or JSON file is skipped without a warning.
 
 ## Tests
 
