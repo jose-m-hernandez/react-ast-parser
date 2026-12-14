@@ -1,4 +1,4 @@
-const { execFile, execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -243,7 +243,8 @@ function generateDotContent(data) {
 }
 
 /**
- * Write DOT and SVG files with the given output stem.
+ * Write DOT and SVG files with the given output stem. Returns true when the SVG was written,
+ * 'failed' when Graphviz ran and failed, and false otherwise (no data, DOT not written, no Graphviz).
  */
 function generateGraph(data, quiet = false, outputStem = 'graph') {
   if (!data || !data.components) {
@@ -273,21 +274,24 @@ function generateGraph(data, quiet = false, outputStem = 'graph') {
     return false;
   }
 
-  // Generate SVG from DOT
-  execFile('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(svgFile)], (error) => {
-    if (error) {
-      console.error(`✗ Graphviz error: ${error.message}`);
-      return false;
+  // Generate SVG from DOT. A failure (often on a large graph) leaves no picture or a partial one,
+  // so any partial SVG is removed and the caller exits non-zero.
+  const run = spawnSync('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(svgFile)], { encoding: 'utf8' });
+  if (run.error || run.status !== 0) {
+    const reason = run.error ? run.error.message
+      : run.signal ? `killed by ${run.signal}` : `exit code ${run.status}`;
+    const detail = (run.stderr || '').trim().split('\n').slice(0, 5).join('\n');
+    fs.rmSync(svgFile, { force: true });
+    console.error(`✗ Graphviz failed (${reason})${detail ? `:\n${detail}` : ''}`);
+    console.error(`✗ The picture is incomplete: no ${svgFile} was written. ${dotFile} is complete.`);
+    return 'failed';
+  }
+  if (!quiet) {
+    console.log(`✓ Generated ${svgFile}`);
+    if (hasParseErrors) {
+      console.warn(`\n⚠️  Note: Some components had parse errors (shown in red). Check the --debug flag for details.`);
     }
-    if (!quiet) {
-      console.log(`✓ Generated ${svgFile}`);
-      if (hasParseErrors) {
-        console.warn(`\n⚠️  Note: Some components had parse errors (shown in red). Check the --debug flag for details.`);
-      }
-    }
-    return true;
-  });
-
+  }
   return true;
 }
 

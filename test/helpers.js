@@ -25,7 +25,8 @@ function removeDir(dir) {
 }
 
 // Run `node main.js ...args`, using a fresh temp directory by default.
-function runCli(t, args, cwd) {
+// env adds to (and overrides) the test's own environment.
+function runCli(t, args, cwd, env) {
   if (!cwd) {
     cwd = makeTempDir();
     t.after(() => removeDir(cwd));
@@ -33,6 +34,7 @@ function runCli(t, args, cwd) {
   const result = spawnSync(process.execPath, [MAIN, ...args], {
     cwd,
     encoding: 'utf8',
+    ...(env && { env: { ...process.env, ...env } }),
   });
   return { ...result, cwd };
 }

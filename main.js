@@ -504,18 +504,22 @@ if (config.outputFormat === 'json' || config.outputFormat === 'both') {
 const outputStem = graphOutputStem(componentFilePath, allComponents.components[0]);
 
 // Generate graph if requested
+let graphFailed = false;
 if (config.outputFormat === 'graph' || config.outputFormat === 'both') {
   if (!config.quiet) {
     console.log('\nGenerating graph...');
   }
-  generateGraph(allComponents, config.quiet, outputStem);
+  graphFailed = generateGraph(allComponents, config.quiet, outputStem) === 'failed';
 }
 
 if (config.cypher) {
   writeCypher(allComponents, config.quiet, outputStem);
 }
 
-// Exit 2: some file failed to parse (1 is a usage error or a missing input file). All output is already written.
-if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) {
+// Exit 3: Graphviz failed, so the picture is missing. Exit 2: some file failed to parse (all output is
+// still written). 1 is a usage error or a missing input file.
+if (graphFailed) {
+  process.exitCode = 3;
+} else if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) {
   process.exitCode = 2;
 }
