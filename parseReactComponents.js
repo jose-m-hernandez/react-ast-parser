@@ -296,8 +296,9 @@ function describeComponents(ast, filePath) {
         if (declarator.id.type !== 'Identifier') continue;
         const name = declarator.id.name;
         if (isComponentName(name)) {
-          const definition = define(name, declarator);
-          if (exported) { definition.exports.push(name); exportsMap[name] = name; }
+          define(name, declarator);
+          // Resolved below, so export const Panel = memo(PanelBody) names PanelBody.
+          if (exported) exportsMap[name] = { local: name };
         } else {
           helper(name, declarator);
         }

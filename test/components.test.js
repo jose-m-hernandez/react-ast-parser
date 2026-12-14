@@ -176,3 +176,22 @@ test('two components with the same name in different files get separate graph no
     'App->Item (a/Item.jsx)', 'App->List', 'List->Item (b/List.jsx)',
   ]);
 });
+
+test('a component exported through a wrapper such as memo() is the component it wraps', (t) => {
+  const dir = createProject(t, {
+    'App.jsx': "import { Row, Cell } from './table'; export default function App() { return <><Row /><Cell /></>; }",
+    'table.jsx': `
+      function RowBody() { return <tr />; }
+      export const Row = memo(RowBody);
+      export const Cell = forwardRef((props, ref) => <td ref={ref} />);
+    `,
+  });
+  const result = runCli(t, [path.join(dir, 'App.jsx'), '--json-only', '--quiet']);
+  assert.equal(result.status, 0, result.stderr);
+  const c = byName(JSON.parse(result.stdout).components);
+  assert.deepEqual(Object.keys(c), ['App', 'RowBody', 'Cell']);
+  const table = path.join(dir, 'table.jsx');
+  assert.deepEqual(c.App.childIds, { Row: `${table}#RowBody`, Cell: `${table}#Cell` });
+  assert.deepEqual(c.RowBody.exports, ['Row']);
+  assert.deepEqual(c.Cell.exports, ['Cell']);
+});
