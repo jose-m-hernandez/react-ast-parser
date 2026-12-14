@@ -16,7 +16,7 @@ node main.js ./path/to/component.jsx   # analyze a component, generates graph.sv
 npm test                                # node:test suite in test/ (Node 18+); needs no Graphviz
 ```
 
-Useful flags: `--debug`, `--quiet`, `--graph-only`, `--json-only`. Graphviz
+Useful flags: `--debug`, `--quiet`, `--graph-only`, `--json-only`, and `--props`, `--imports`, `--packages`, `--redux` to add detail to the graph (see `--help`). Graphviz
 must be installed separately (e.g. `brew install graphviz`) for SVG output.
 
 ## Conventions
