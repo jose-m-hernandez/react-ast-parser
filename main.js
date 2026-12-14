@@ -414,8 +414,11 @@ function parseArgs() {
     quiet: false,
     cypher: false,
     componentsOnly: false,
+    help: false,
     outputFormat: 'both', // 'both', 'json', 'graph'
+    graph: { props: false, imports: false, packages: false, redux: false },
   };
+  const graphFlags = { '--props': 'props', '--imports': 'imports', '--packages': 'packages', '--redux': 'redux' };
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--debug') {
@@ -430,6 +433,10 @@ function parseArgs() {
       config.outputFormat = 'json';
     } else if (args[i] === '--graph-only') {
       config.outputFormat = 'graph';
+    } else if (graphFlags[args[i]]) {
+      config.graph[graphFlags[args[i]]] = true;
+    } else if (args[i] === '--help' || args[i] === '-h') {
+      config.help = true;
     } else if (!args[i].startsWith('--')) {
       config.filePath = args[i];
     }
@@ -450,23 +457,43 @@ function printUsage() {
   console.log(`
 Usage: node main.js <component-file-path> [options]
 
-Options:
-  --debug          Show detailed parsing information
-  --quiet          Suppress console output during analysis
-  --json-only      Output only JSON, skip graph generation
-  --graph-only     Generate only the graph, skip JSON output
-  --components-only Follow only imports used as JSX children
-  --cypher         Also write a Cypher script for Neo4j
+Output:
+  --json-only        Output only JSON, skip graph generation
+  --graph-only       Generate only the graph, skip JSON output
+  --cypher           Also write a Cypher script for Neo4j
+  --quiet            Suppress console output during analysis
+  --debug            Show detailed parsing information
+
+What to follow:
+  --components-only  Follow only imports used as JSX children
+
+The graph shows, by default, one box per component reachable from the entry
+file and one arrow per parent and child, left to right. These add detail back
+(the JSON always has everything):
+  --props            Prop names on the render arrows
+  --imports          Every component, other source files, import arrows and folders
+  --packages         Components from packages, such as Fragment or SheetPrimitive.Root
+  --redux            The Redux store, the store keys each component reads and its actions
+
+  -h, --help         Show this help
+
+Exit status: 0 success, 1 usage error or missing file, 2 a file failed to parse,
+3 Graphviz failed (the picture is incomplete).
 
 Examples:
   node main.js ./src/components/App.jsx
-  node main.js ./src/components/App.jsx --debug
-  node main.js ./src/components/App.jsx --graph-only
+  node main.js ./src/components/App.jsx --props --redux
+  node main.js ./src/components/App.jsx --graph-only --imports
 `);
 }
 
 // Parse command line arguments
 const config = parseArgs();
+
+if (config.help) {
+  printUsage();
+  process.exit(0);
+}
 
 if (!config.filePath) {
   console.error('Error: No component file path provided.');
@@ -509,7 +536,7 @@ if (config.outputFormat === 'graph' || config.outputFormat === 'both') {
   if (!config.quiet) {
     console.log('\nGenerating graph...');
   }
-  graphFailed = generateGraph(allComponents, config.quiet, outputStem) === 'failed';
+  graphFailed = generateGraph(allComponents, config.quiet, outputStem, config.graph) === 'failed';
 }
 
 if (config.cypher) {

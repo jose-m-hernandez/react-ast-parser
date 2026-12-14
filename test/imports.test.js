@@ -44,18 +44,18 @@ test('default JSON follows static relative dependencies separately from JSX chil
   ]);
 });
 
-test('DOT draws one edge for a rendered import while Cypher keeps both relationships', (t) => {
+test('with --imports, DOT draws one edge for a rendered import while Cypher keeps both relationships', (t) => {
   const dir = createProject(t, {
     'Dashboard.jsx': "import Tile, { Panel as Card } from './Panel'; import './helpers'; export default function Dashboard() { return <><Tile id='x' /><Card title='y' /></>; }",
     'Panel.jsx': 'export function Panel() { return <div />; } export default Panel;',
     'helpers.js': "import './more'; export const count = 1;",
     'more.js': 'export const count = 2;',
   });
-  const result = runCli(t, [path.join(dir, 'Dashboard.jsx'), '--quiet', '--graph-only', '--cypher']);
+  const result = runCli(t, [path.join(dir, 'Dashboard.jsx'), '--quiet', '--graph-only', '--cypher', '--imports', '--props']);
   assert.equal(result.status, 0);
   const dot = fs.readFileSync(path.join(result.cwd, 'Dashboard.dot'), 'utf8');
   const cypher = fs.readFileSync(path.join(result.cwd, 'Dashboard.cypher'), 'utf8');
-  assert.match(dot, /"Dashboard" -> "Panel" \[.*>Props:<BR ALIGN="LEFT"\/>id<BR ALIGN="LEFT"\/>title<.*style=solid/);
+  assert.match(dot, /"Dashboard" -> "Panel" \[label=.*>Props:<BR ALIGN="LEFT"\/>id<BR ALIGN="LEFT"\/>title<.*\];/);
   if (!result.stderr.includes('Graphviz is not installed')) {
     const svg = fs.readFileSync(path.join(result.cwd, 'Dashboard.svg'), 'utf8');
     assert.match(svg, /module:helpers\.js/);

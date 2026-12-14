@@ -97,7 +97,7 @@ test('the graph joins each parent component to the child definition, with no sel
   const result = runCli(t, [path.join(dir, 'Page.jsx'), '--graph-only', '--quiet']);
   assert.equal(result.status, 0, result.stderr);
   const dot = fs.readFileSync(path.join(result.cwd, 'Page.dot'), 'utf8');
-  assert.deepEqual(edges(dot).filter(edge => !edge.includes('Redux Store')).sort(), [
+  assert.deepEqual(edges(dot).sort(), [
     'NoteCard->Badge', 'NotesList->EmptyState', 'NotesList->NoteCard', 'Page->NoteCard', 'Page->NotesList',
   ]);
   for (const edge of edges(dot)) {
