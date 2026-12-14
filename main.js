@@ -137,7 +137,7 @@ function resolveFile(resolvedPath, { componentsOnly, debug }, label) {
     return componentsOnly || SOURCE_EXTENSIONS.includes(path.extname(resolvedPath)) ? resolvedPath : null;
   }
 
-  if (!componentsOnly && !stats?.isDirectory() && path.extname(resolvedPath)) return null;
+  // A dotted name such as './notes.server' is tried with each extension too: '.server' is not an extension.
   const extensions = componentsOnly ? COMPONENT_EXTENSIONS : SOURCE_EXTENSIONS;
   const findFile = candidates => candidates.find(candidate => componentsOnly
     ? fs.existsSync(candidate)

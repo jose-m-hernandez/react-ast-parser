@@ -148,3 +148,31 @@ test('--components-only ignores an imported but unrendered broken module', (t) =
   assert.deepEqual(Object.keys(data), ['components']);
   assert.deepEqual(data.components.map(c => c.name), ['Dashboard', 'Panel']);
 });
+
+test('an import of a dotted file name is followed: the suffix is not read as an extension', (t) => {
+  const dir = createProject(t, {
+    'Page.jsx': `
+      import { getNotes } from './notes.server';
+      import Card from './Card.client';
+      import { Chart } from '@/charts/line.chart';
+      import './missing.server';
+      export default function Page() { return <Card notes={getNotes()}><Chart /></Card>; }
+    `,
+    'notes.server.js': "import { format } from './format'; export const getNotes = () => [format(1)];",
+    'format.js': 'export const format = n => String(n);',
+    'Card.client.tsx': 'export default function Card({ children }) { return <div>{children}</div>; }',
+    'charts/line.chart.jsx': 'export function Chart() { return <svg />; }',
+    'jsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }',
+  });
+  for (const mode of [[], ['--components-only']]) {
+    const result = runCli(t, [path.join(dir, 'Page.jsx'), '--quiet', '--json-only', ...mode]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /Could not resolve (component|alias)/);
+    const { components, modules } = JSON.parse(result.stdout);
+    assert.deepEqual(components.map(c => path.relative(dir, c.filePath)), [
+      'Page.jsx', 'Card.client.tsx', path.join('charts', 'line.chart.jsx'),
+    ]);
+    if (mode.length) continue;
+    assert.deepEqual(modules.map(m => path.relative(dir, m.filePath)), ['notes.server.js', 'format.js']);
+  }
+});
