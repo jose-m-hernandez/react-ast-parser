@@ -51,7 +51,15 @@ function generateCypher(data) {
   const rootDir = first ? path.dirname(first.filePath) : null;
 
   const moduleNodes = new Map((data?.modules || []).map(record => [record.filePath, record]));
-  const componentNames = new Map(components.filter(c => c?.filePath).map(c => [c.filePath, String(c.name)]));
+  // Component records by id, and each file's own record for IMPORTS (its default export, else its first).
+  const idNames = new Map(components.filter(c => c?.filePath).map(c => [c.id || `${c.filePath}#${c.name}`, String(c.name)]));
+  const componentNames = new Map();
+  for (const c of components) {
+    if (!c?.filePath) continue;
+    if (!componentNames.has(c.filePath) || (Array.isArray(c.exports) && c.exports.includes('default'))) {
+      componentNames.set(c.filePath, String(c.name));
+    }
+  }
   const componentNodes = new Map(); // name -> { file, parseError, state }
   const storeKeys = new Set();
   const actions = new Set();
@@ -79,7 +87,7 @@ function generateCypher(data) {
 
     const propsByTarget = new Map();
     for (const child of Array.isArray(component.children) ? component.children : []) {
-      const target = componentNames.get(component.renderTargets?.[child]) || String(child);
+      const target = idNames.get(component.childIds?.[child]) || componentNames.get(component.renderTargets?.[child]) || String(child);
       const props = Array.isArray(component.props?.[child]) ? component.props[child] : [];
       if (propsByTarget.has(target)) {
         propsByTarget.set(target, [...new Set([...propsByTarget.get(target), ...props])]);

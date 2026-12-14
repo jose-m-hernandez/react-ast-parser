@@ -32,7 +32,16 @@
         "TodoList": "./components/TodoList",
         "Counter": "./Counter"
       },
-      "filePath": "tree/App.jsx"
+      "filePath": "tree/App.jsx",
+      "id": "tree/App.jsx#App",
+      "exports": [
+        "default"
+      ],
+      "childIds": {
+        "TodoList": "tree/components/TodoList.jsx#TodoList",
+        "Counter": "tree/Counter.jsx#Counter"
+      },
+      "childPackages": {}
     },
     {
       "name": "TodoList",
@@ -52,7 +61,15 @@
         "React": "react",
         "TodoItem": "./TodoItem"
       },
-      "filePath": "tree/components/TodoList.jsx"
+      "filePath": "tree/components/TodoList.jsx",
+      "id": "tree/components/TodoList.jsx#TodoList",
+      "exports": [
+        "default"
+      ],
+      "childIds": {
+        "TodoItem": "tree/components/TodoItem.jsx#TodoItem"
+      },
+      "childPackages": {}
     },
     {
       "name": "TodoItem",
@@ -64,7 +81,13 @@
       "importMap": {
         "React": "react"
       },
-      "filePath": "tree/components/TodoItem.jsx"
+      "filePath": "tree/components/TodoItem.jsx",
+      "id": "tree/components/TodoItem.jsx#TodoItem",
+      "exports": [
+        "default"
+      ],
+      "childIds": {},
+      "childPackages": {}
     },
     {
       "name": "Counter",
@@ -79,7 +102,13 @@
         "React": "react",
         "useState": "react"
       },
-      "filePath": "tree/Counter.jsx"
+      "filePath": "tree/Counter.jsx",
+      "id": "tree/Counter.jsx#Counter",
+      "exports": [
+        "default"
+      ],
+      "childIds": {},
+      "childPackages": {}
     }
   ]
 }

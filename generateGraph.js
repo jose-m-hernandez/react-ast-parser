@@ -33,12 +33,12 @@ function edgeLabel(lines) {
   return `<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" BGCOLOR="${GRAPH_STYLE.card}"><TR><TD>${text}</TD></TR></TABLE>>`;
 }
 
-function fileGroups(components, modules, rootDir, nodeIds) {
+// nodes: [{ filePath, id, error }], id being the DOT node id
+function fileGroups(nodes, rootDir) {
   const directories = new Map();
   const fileTypes = new Set();
   const grouped = new Set();
-  for (const { filePath, error } of [...components, ...modules]) {
-    const id = nodeIds.get(filePath);
+  for (const { filePath, error, id } of nodes) {
     if (!filePath || grouped.has(id)) continue;
     const directory = path.relative(rootDir, path.dirname(filePath)).split(path.sep).join('/') || '.';
     const type = fileType(filePath);
@@ -115,16 +115,31 @@ function generateDotContent(data) {
   const components = data?.components || [];
   const modules = data?.modules || [];
   const rootDir = path.dirname(components[0]?.filePath || '.');
-  const componentNames = new Map(components.map(record => [record.filePath, record.name]));
-  const nodeIds = new Map(componentNames);
+  const relativeFile = filePath => path.relative(rootDir, filePath).split(path.sep).join('/');
+  // One node per component record. The DOT id is the component name, or the name and its file
+  // when two records share a name.
+  const recordId = record => record.id || `${record.filePath}#${record.name}`;
+  const nameCounts = new Map();
+  for (const record of components) nameCounts.set(record.name, (nameCounts.get(record.name) || 0) + 1);
+  const componentIds = new Map(components.map(record => [recordId(record),
+    nameCounts.get(record.name) > 1 && record.filePath ? `${record.name} (${relativeFile(record.filePath)})` : record.name]));
+  // A file's own node, for import edges: the record exported as default, else its first record.
+  const nodeIds = new Map();
+  for (const record of components) {
+    if (!nodeIds.has(record.filePath) || record.exports?.includes('default')) {
+      nodeIds.set(record.filePath, componentIds.get(recordId(record)));
+    }
+  }
   const renderEdges = new Set();
+  const renderedFiles = new Set(); // "sourceFile\0targetFile" for every render edge between two records
+  const recordFiles = new Map(components.map(record => [recordId(record), record.filePath]));
   const reduxEdges = new Set();
   const errorStyle = `style=rounded, color="${error}", fontcolor="${error}"`;
   let hasParseErrors = false;
 
   // Generate nodes and edges
   components.forEach(component => {
-    const id = JSON.stringify(component.name);
+    const id = JSON.stringify(componentIds.get(recordId(component)));
     const style = component.error
       ? errorStyle
       : component.filePath
@@ -149,7 +164,9 @@ function generateDotContent(data) {
     if (component.children && Array.isArray(component.children)) {
       const propsByTarget = new Map();
       for (const child of component.children) {
-        const target = componentNames.get(component.renderTargets?.[child]) || child;
+        const targetId = component.childIds?.[child];
+        if (targetId && recordFiles.has(targetId)) renderedFiles.add(`${component.filePath}\0${recordFiles.get(targetId)}`);
+        const target = componentIds.get(targetId) || child;
         const props = component.props?.[child] || [];
         if (propsByTarget.has(target)) {
           propsByTarget.set(target, [...new Set([...propsByTarget.get(target), ...props])]);
@@ -193,7 +210,7 @@ function generateDotContent(data) {
   }
 
   for (const module of modules) {
-    const file = path.relative(rootDir, module.filePath).split(path.sep).join('/');
+    const file = relativeFile(module.filePath);
     const id = `module:${file}`;
     nodeIds.set(module.filePath, id);
     const label = module.error ? `${file}\nError: ${module.error.slice(0, 30)}...` : file;
@@ -206,12 +223,15 @@ function generateDotContent(data) {
   for (const { source, target } of data?.imports || []) {
     if (!nodeIds.has(source) || !nodeIds.has(target)) continue;
     const edge = `${JSON.stringify(nodeIds.get(source))} -> ${JSON.stringify(nodeIds.get(target))}`;
-    if (renderEdges.has(edge)) continue;
+    if (renderEdges.has(edge) || renderedFiles.has(`${source}\0${target}`)) continue;
     dotContent += `  ${edge} [label=${edgeLabel(['imports'])}, style=dashed];\n`;
     hasImports = true;
   }
 
-  const groups = fileGroups(components, modules, rootDir, nodeIds);
+  const groups = fileGroups([
+    ...components.map(record => ({ ...record, id: componentIds.get(recordId(record)) })),
+    ...modules.map(record => ({ ...record, id: nodeIds.get(record.filePath) })),
+  ], rootDir);
   dotContent += groups.dot + graphLegend(groups.fileTypes, {
     renders: renderEdges.size,
     imports: hasImports,

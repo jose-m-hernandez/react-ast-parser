@@ -50,11 +50,16 @@ function extractJson(stdout) {
 
 // Make machine-specific absolute paths relative to the fixtures directory.
 function normalizePaths(data) {
+  const relative = (file) => path.relative(FIXTURES, file).split(path.sep).join('/');
+  const relativeValues = (object) => object && Object.fromEntries(Object.entries(object).map(([key, value]) => [key, relative(value)]));
   return {
     ...data,
     components: data.components.map((component) => ({
       ...component,
-      filePath: path.relative(FIXTURES, component.filePath).split(path.sep).join('/'),
+      filePath: relative(component.filePath),
+      ...(component.id && { id: relative(component.id) }),
+      ...(component.childIds && { childIds: relativeValues(component.childIds) }),
+      ...(component.renderTargets && { renderTargets: relativeValues(component.renderTargets) }),
     })),
   };
 }

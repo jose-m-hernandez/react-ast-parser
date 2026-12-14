@@ -153,7 +153,359 @@ function jsxMemberName(node) {
   return undefined;
 }
 
-function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePath = '', collectImports = false) {
+// Name of a JSX element that may be a component, or undefined for an HTML tag (lowercase) or a
+// namespaced name. A member expression is judged by its last property.
+function jsxChildName(elementName) {
+  const name = elementName.type === 'JSXIdentifier' ? elementName.name
+    : elementName.type === 'JSXMemberExpression' ? jsxMemberName(elementName) : undefined;
+  if (!name || /^[a-z]/.test(name.slice(name.lastIndexOf('.') + 1))) return undefined;
+  return name;
+}
+
+function jsxPropNames(openingElement) {
+  return (openingElement.attributes || [])
+    .map(attr => attr.type === 'JSXSpreadAttribute' ? '...spread' : attr.name?.name)
+    .filter(Boolean);
+}
+
+// A component name starts with a capital and is not an ALL_CAPS constant.
+const isComponentName = name => /^[A-Z]/.test(name || '') && /[a-z]/.test(name);
+
+const unwrapTs = node => {
+  while (node && ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'ParenthesizedExpression',
+    'TypeCastExpression'].includes(node.type)) node = node.expression;
+  return node;
+};
+
+/**
+ * One record per component defined in the file, with the state, store reads, actions, children and
+ * props that belong to it, plus how the file exports and re-exports its components.
+ *
+ * A definition is a module-level function, class or variable whose name starts with a capital
+ * (ALL_CAPS constants excluded), or an anonymous default export, which is named after the file.
+ * Facts are attributed to the definition that contains them. Facts inside a module-level lowercase
+ * helper or custom hook go to every definition that uses that helper; facts nobody owns go to the
+ * file's main definition (the default export, else the first definition with JSX).
+ */
+function describeComponents(ast, filePath) {
+  let program;
+  traverse(ast, { Program(path) { program = path; path.stop(); } });
+  if (!program) return null;
+
+  const definitions = new Map(); // name -> definition
+  const containers = new Map(); // container node -> definition or helper binding name
+  const exportsMap = {}; // exported name -> local definition name
+  const reexports = {}; // exported name -> { source, imported }
+  const starExports = [];
+  const importBindings = {}; // local name -> { source, imported }
+  const childRefs = {}; // child name -> how it resolves, the first time it is seen
+
+  const define = (name, container, anonymous = false) => {
+    if (definitions.has(name)) return definitions.get(name);
+    const definition = {
+      name, anonymous, hasJsx: false, classState: null, hookState: [], reduxProps: new Set(), actions: null,
+      children: new Set(), props: {}, exports: [],
+    };
+    definitions.set(name, definition);
+    containers.set(container, definition);
+    return definition;
+  };
+  const helper = (name, container) => containers.set(container, name);
+
+  // Inline function inside a wrapper call such as memo(() => ...) or forwardRef(function X() {}).
+  const inlineFunction = node => {
+    node = unwrapTs(node);
+    if (isFunctionNode(node) || node?.type === 'ClassExpression') return node;
+    if (node?.type === 'CallExpression') {
+      for (const arg of node.arguments) {
+        const found = inlineFunction(arg);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+
+  for (const statementPath of program.get('body')) {
+    let statement = statementPath.node;
+    if (statement.type === 'ImportDeclaration') {
+      for (const specifier of statement.specifiers) {
+        importBindings[specifier.local.name] = {
+          source: statement.source.value,
+          imported: specifier.type === 'ImportSpecifier'
+            ? (specifier.imported.name ?? specifier.imported.value)
+            : specifier.type === 'ImportDefaultSpecifier' ? 'default' : '*',
+        };
+      }
+      continue;
+    }
+    if (statement.type === 'ExportDefaultDeclaration') {
+      const declaration = statement.declaration;
+      if ((declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') && declaration.id) {
+        define(declaration.id.name, declaration).exports.push('default');
+        exportsMap.default = declaration.id.name;
+      } else if (isFunctionNode(declaration) || declaration.type === 'ClassDeclaration' ||
+        declaration.type === 'ClassExpression') {
+        const name = nameFromFilePath(filePath) || 'Unknown';
+        define(name, declaration, true).exports.push('default');
+        exportsMap.default = name;
+      } else if (declaration.type === 'CallExpression' && inlineFunction(declaration) &&
+        !inlineFunction(declaration).id && unwrapTs(declaration.arguments[0])?.type !== 'Identifier') {
+        // export default memo(() => ...): the inline function is the component.
+        const name = nameFromFilePath(filePath) || 'Unknown';
+        define(name, declaration, true).exports.push('default');
+        exportsMap.default = name;
+      } else {
+        containers.set(declaration, '\0default');
+        exportsMap.default = { expression: declaration };
+      }
+      continue;
+    }
+    if (statement.type === 'ExportAllDeclaration') {
+      if (!statement.exported) starExports.push(statement.source.value);
+      continue;
+    }
+    let exported = false;
+    if (statement.type === 'ExportNamedDeclaration') {
+      if (statement.source) {
+        for (const specifier of statement.specifiers) {
+          if (specifier.type !== 'ExportSpecifier') continue;
+          const name = specifier.exported.name ?? specifier.exported.value;
+          reexports[name] = { source: statement.source.value, imported: specifier.local.name ?? specifier.local.value };
+        }
+        continue;
+      }
+      for (const specifier of statement.specifiers) {
+        if (specifier.type !== 'ExportSpecifier') continue;
+        exportsMap[specifier.exported.name ?? specifier.exported.value] = { local: specifier.local.name };
+      }
+      if (!statement.declaration) continue;
+      statement = statement.declaration;
+      exported = true;
+    }
+    if (statement.type === 'FunctionDeclaration' || statement.type === 'ClassDeclaration') {
+      const name = statement.id?.name;
+      if (!name) continue;
+      if (isComponentName(name)) {
+        const definition = define(name, statement);
+        if (exported) { definition.exports.push(name); exportsMap[name] = name; }
+      } else {
+        helper(name, statement);
+      }
+    } else if (statement.type === 'VariableDeclaration') {
+      for (const declarator of statement.declarations) {
+        if (declarator.id.type !== 'Identifier') continue;
+        const name = declarator.id.name;
+        if (isComponentName(name)) {
+          const definition = define(name, declarator);
+          if (exported) { definition.exports.push(name); exportsMap[name] = name; }
+        } else {
+          helper(name, declarator);
+        }
+      }
+    }
+  }
+
+  // export { A, B as C } and export default X: follow local aliases and wrappers such as connect()(X).
+  const resolveLocal = (node, seen = new Set()) => {
+    node = unwrapTs(node);
+    if (!node) return null;
+    if (node.type === 'Identifier') {
+      if (seen.has(node.name)) return null;
+      seen.add(node.name);
+      if (importBindings[node.name]) return { reexport: importBindings[node.name] };
+      const binding = program.scope.getBinding(node.name);
+      const declarator = binding?.path;
+      if (declarator?.isVariableDeclarator() && declarator.node.init) {
+        const inner = resolveLocal(declarator.node.init, seen);
+        if (inner) return inner;
+      }
+      return definitions.has(node.name) ? { name: node.name } : null;
+    }
+    if (node.type === 'CallExpression') {
+      for (const arg of node.arguments) {
+        const found = resolveLocal(arg, seen);
+        if (found) return found;
+      }
+      if (node.callee.type === 'CallExpression') return resolveLocal(node.callee, seen);
+    }
+    return null;
+  };
+  for (const [exportedName, target] of Object.entries(exportsMap)) {
+    if (typeof target === 'string') continue;
+    const found = target.local
+      ? resolveLocal({ type: 'Identifier', name: target.local })
+      : resolveLocal(target.expression);
+    delete exportsMap[exportedName];
+    if (found?.name) {
+      exportsMap[exportedName] = found.name;
+      definitions.get(found.name).exports.push(exportedName);
+    } else if (found?.reexport) {
+      reexports[exportedName] = found.reexport;
+    }
+  }
+
+  // Definitions that own a fact at this path: the containing definition, or the users of the
+  // containing helper, followed through references.
+  const ownersOf = (path, seen = new Set()) => {
+    const containerPath = path.findParent(parent => containers.has(parent.node));
+    if (!containerPath) return [];
+    const container = containers.get(containerPath.node);
+    if (typeof container !== 'string') return [container];
+    if (container === '\0default' || seen.has(container)) return [];
+    seen.add(container);
+    const binding = program.scope.getBinding(container);
+    const owners = new Set();
+    for (const reference of binding?.referencePaths || []) {
+      for (const owner of ownersOf(reference, seen)) owners.add(owner);
+    }
+    return [...owners];
+  };
+
+  const unowned = define('\0unowned', Symbol('unowned'));
+  const attribute = path => {
+    const owners = ownersOf(path);
+    return owners.length ? owners : [unowned];
+  };
+
+  const classOwner = path => {
+    const classPath = path.findParent(parent => parent.isClass());
+    return classPath ? attribute(classPath) : [];
+  };
+
+  const refFor = (path, childName) => {
+    const [root, member] = childName.split('.');
+    const binding = path.scope.getBinding(root);
+    if (!binding) return { kind: 'global' };
+    if (binding.kind === 'module') {
+      const imported = importBindings[root];
+      if (!imported) return { kind: 'global' };
+      return { kind: 'import', source: imported.source, imported: imported.imported === '*' && member ? member : imported.imported };
+    }
+    if (binding.scope === program.scope && !member) {
+      // const Connected = connect(...)(Panel) or const Button = BaseButton: follow the alias.
+      const init = binding.path.isVariableDeclarator() ? binding.path.node.init : null;
+      const aliased = init && resolveLocal(init, new Set([root]));
+      if (aliased?.name) return { kind: 'local', name: aliased.name };
+      if (aliased?.reexport) return { kind: 'import', ...aliased.reexport };
+      if (definitions.has(root)) return { kind: 'local', name: root };
+    }
+    return { kind: 'dynamic' };
+  };
+
+  traverse(ast, {
+    JSXElement(path) {
+      const owners = attribute(path);
+      for (const owner of owners) owner.hasJsx = true;
+      const childName = jsxChildName(path.node.openingElement.name);
+      if (!childName) return;
+      if (!childRefs[childName]) childRefs[childName] = refFor(path, childName);
+      const childProps = jsxPropNames(path.node.openingElement);
+      for (const owner of owners) {
+        owner.children.add(childName);
+        owner.props[childName] = [...new Set([...(owner.props[childName] || []), ...childProps])];
+      }
+    },
+    JSXFragment(path) {
+      for (const owner of attribute(path)) owner.hasJsx = true;
+    },
+    ClassProperty(path) {
+      if (path.node.key.name !== 'state' || path.node.static) return;
+      const value = path.node.value;
+      const state = value?.type === 'ObjectExpression' ? objectKeys(value) : ['Dynamic State'];
+      for (const owner of classOwner(path)) owner.classState = state;
+    },
+    AssignmentExpression(path) {
+      const { left, right, operator } = path.node;
+      if (operator !== '=' || left.type !== 'MemberExpression' || left.computed ||
+        left.object.type !== 'ThisExpression' || left.property.name !== 'state') return;
+      const method = path.getFunctionParent()?.node;
+      if (method?.type !== 'ClassMethod' || method.kind !== 'constructor') return;
+      const state = right.type === 'ObjectExpression' ? objectKeys(right) : ['Dynamic State'];
+      for (const owner of classOwner(path)) owner.classState = state;
+    },
+    CallExpression(path) {
+      const callee = path.node.callee;
+      if (callee.type !== 'Identifier') return;
+      if (callee.name === 'connect') {
+        // connect(mapState, mapDispatch)(Wrapped): the store reads belong to Wrapped.
+        let owners = [];
+        if (path.parentPath.isCallExpression() && path.parentPath.node.callee === path.node) {
+          const wrapped = resolveLocal(path.parentPath.node.arguments[0]);
+          if (wrapped?.name) owners = [definitions.get(wrapped.name)];
+        }
+        if (!owners.length) owners = attribute(path);
+        const mapStateToProps = resolveFunction(path.get('arguments')[0]);
+        const keys = mapStateToProps ? [...connectStorePaths(mapStateToProps)] : [];
+        let actions = null;
+        const mapDispatchToProps = path.node.arguments[1];
+        if (mapDispatchToProps?.type === 'ObjectExpression') {
+          actions = objectKeys(mapDispatchToProps);
+        } else {
+          const mapDispatch = resolveFunction(path.get('arguments')[1]);
+          if (mapDispatch) actions = [...new Set(returnedObjects(mapDispatch).flatMap(object => objectKeys(object.node)))];
+        }
+        for (const owner of owners) {
+          for (const key of keys) owner.reduxProps.add(key);
+          if (actions) owner.actions = actions;
+        }
+      } else if (callee.name === 'useState' || callee.name === 'useReducer') {
+        const parent = path.parent;
+        const id = parent.type === 'VariableDeclarator' && parent.init === path.node ? parent.id : null;
+        const first = id?.type === 'ArrayPattern' ? id.elements[0] : null;
+        const name = first?.type === 'Identifier' ? first.name : `Hook: ${callee.name}`;
+        for (const owner of attribute(path)) owner.hookState.push(name);
+      } else if (callee.name === 'useSelector') {
+        const selector = resolveFunction(path.get('arguments')[0]);
+        if (!selector) return;
+        const owners = attribute(path);
+        visitStoreReads(selector, (_read, storePath) => {
+          for (const owner of owners) owner.reduxProps.add(storePath);
+        });
+      }
+    },
+  });
+
+  definitions.delete('\0unowned');
+  const list = [...definitions.values()];
+  const main = definitions.get(exportsMap.default) || list.find(definition => definition.hasJsx);
+  const hasUnowned = unowned.hasJsx || unowned.children.size || unowned.hookState.length ||
+    unowned.reduxProps.size || unowned.actions || unowned.classState;
+  if (main && hasUnowned) {
+    main.hasJsx ||= unowned.hasJsx;
+    for (const child of unowned.children) {
+      main.children.add(child);
+      main.props[child] = [...new Set([...(main.props[child] || []), ...unowned.props[child]])];
+    }
+    main.hookState.push(...unowned.hookState);
+    for (const key of unowned.reduxProps) main.reduxProps.add(key);
+    if (unowned.actions) main.actions = unowned.actions;
+    if (unowned.classState) main.classState = unowned.classState;
+  }
+
+  return {
+    components: list.map(definition => {
+      let state = definition.classState;
+      if (definition.hookState.length) state = [...new Set([...(state || []), ...definition.hookState])];
+      return {
+        name: definition.name,
+        hasJsx: definition.hasJsx,
+        exports: definition.exports,
+        state,
+        reduxProps: [...definition.reduxProps],
+        actions: definition.actions || [],
+        children: [...definition.children],
+        props: definition.props,
+      };
+    }),
+    exports: exportsMap,
+    reexports,
+    starExports,
+    childRefs,
+    unownedJsx: Boolean(!main && hasUnowned),
+  };
+}
+
+function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePath = '', collectImports = false, perComponent = false) {
   try {
     const ast = parser.parse(fileContent, {
       sourceType: 'module',
@@ -345,6 +697,7 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
       importMap,
       filePath,
       ...(collectImports && { importSources: [...importSources], hasJsx }),
+      ...(perComponent && { definitions: describeComponents(ast, filePath) }),
     };
   } catch (error) {
     console.error(`Error parsing file ${filePath}: ${error.message}`);
