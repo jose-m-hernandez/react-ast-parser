@@ -412,3 +412,19 @@ test('a class with a legacy decorator parses', () => {
   assert.deepEqual(result.state, ['ready']);
   assert.deepEqual(result.children, ['View']);
 });
+
+test('hooks called through a namespace, such as React.useState, are recorded', () => {
+  const source = [
+    "import * as React from 'react';",
+    "import * as ReactRedux from 'react-redux';",
+    'export default function Clock() {',
+    '  const [time, setTime] = React.useState(0);',
+    '  const [mode, dispatch] = React.useReducer(reducer, "auto");',
+    '  const zone = ReactRedux.useSelector(state => state.settings.zone);',
+    '  return <Face time={time} />;',
+    '}',
+  ].join('\n');
+  const result = parse(source);
+  assert.deepEqual(result.state, ['time', 'mode']);
+  assert.deepEqual(result.reduxProps, ['settings.zone']);
+});

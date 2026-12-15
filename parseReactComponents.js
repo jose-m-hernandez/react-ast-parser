@@ -168,6 +168,16 @@ function jsxPropNames(openingElement) {
     .filter(Boolean);
 }
 
+// The name a call is recognised by: connect(...), useState(...), or a hook read through a namespace
+// such as React.useState(...) or ReactRedux.useSelector(...).
+const NAMESPACED_HOOKS = new Set(['useState', 'useReducer', 'useSelector']);
+function calleeName(callee) {
+  if (callee.type === 'Identifier') return callee.name;
+  if (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' &&
+    NAMESPACED_HOOKS.has(callee.property.name)) return callee.property.name;
+  return undefined;
+}
+
 // A component name starts with a capital and is not an ALL_CAPS constant.
 const isComponentName = name => /^[A-Z]/.test(name || '') && /[a-z]/.test(name);
 
@@ -425,9 +435,9 @@ function describeComponents(ast, filePath) {
       for (const owner of classOwner(path)) owner.classState = state;
     },
     CallExpression(path) {
-      const callee = path.node.callee;
-      if (callee.type !== 'Identifier') return;
-      if (callee.name === 'connect') {
+      const callee = calleeName(path.node.callee);
+      if (!callee) return;
+      if (callee === 'connect') {
         // connect(mapState, mapDispatch)(Wrapped): the store reads belong to Wrapped.
         let owners = [];
         if (path.parentPath.isCallExpression() && path.parentPath.node.callee === path.node) {
@@ -449,13 +459,13 @@ function describeComponents(ast, filePath) {
           for (const key of keys) owner.reduxProps.add(key);
           if (actions) owner.actions = actions;
         }
-      } else if (callee.name === 'useState' || callee.name === 'useReducer') {
+      } else if (callee === 'useState' || callee === 'useReducer') {
         const parent = path.parent;
         const id = parent.type === 'VariableDeclarator' && parent.init === path.node ? parent.id : null;
         const first = id?.type === 'ArrayPattern' ? id.elements[0] : null;
-        const name = first?.type === 'Identifier' ? first.name : `Hook: ${callee.name}`;
+        const name = first?.type === 'Identifier' ? first.name : `Hook: ${callee}`;
         for (const owner of attribute(path)) owner.hookState.push(name);
-      } else if (callee.name === 'useSelector') {
+      } else if (callee === 'useSelector') {
         const selector = resolveFunction(path.get('arguments')[0]);
         if (!selector) return;
         const owners = attribute(path);
@@ -593,11 +603,11 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
 
       // Handle useState and useReducer hooks for state detection
       CallExpression(path) {
-        const callee = path.node.callee;
+        const callee = calleeName(path.node.callee);
 
-        if (callee.type === 'Identifier') {
+        if (callee) {
           // Redux connect handling
-          if (callee.name === 'connect') {
+          if (callee === 'connect') {
             const mapStateToProps = resolveFunction(path.get('arguments')[0]);
             if (mapStateToProps) {
               for (const key of connectStorePaths(mapStateToProps)) reduxProps.add(key);
@@ -613,15 +623,14 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
             }
           }
           // React hooks for state
-          else if (['useState', 'useReducer'].includes(callee.name)) {
-            if (!hookState) hookState = [];
+          else if (callee === 'useState' || callee === 'useReducer') {
             const parent = path.parent;
             const id = parent.type === 'VariableDeclarator' && parent.init === path.node ? parent.id : null;
             const first = id?.type === 'ArrayPattern' ? id.elements[0] : null;
-            hookState.push(first?.type === 'Identifier' ? first.name : `Hook: ${callee.name}`);
+            hookState.push(first?.type === 'Identifier' ? first.name : `Hook: ${callee}`);
           }
           // Redux hooks: useSelector records the store path it reads; useDispatch records nothing
-          else if (callee.name === 'useSelector') {
+          else if (callee === 'useSelector') {
             const selector = resolveFunction(path.get('arguments')[0]);
             if (selector) {
               visitStoreReads(selector, (_read, storePath) => reduxProps.add(storePath));
