@@ -17,6 +17,7 @@ function parseArgs(args) {
     cypher: false,
     componentsOnly: false,
     help: false,
+    outDir: '.',
     outputFormat: 'both', // 'both', 'json', 'graph'
     graph: { props: false, imports: false, packages: false, redux: false },
   };
@@ -37,6 +38,10 @@ function parseArgs(args) {
       config.outputFormat = 'graph';
     } else if (graphFlags[args[i]]) {
       config.graph[graphFlags[args[i]]] = true;
+    } else if (args[i] === '--out-dir' || args[i].startsWith('--out-dir=')) {
+      const value = args[i] === '--out-dir' ? args[++i] : args[i].slice('--out-dir='.length);
+      if (!value) config.error ||= '--out-dir needs a directory.';
+      else config.outDir = value;
     } else if (args[i] === '--help' || args[i] === '-h') {
       config.help = true;
     } else if (args[i].startsWith('-') && args[i] !== '-') {
@@ -67,6 +72,8 @@ Output:
   --json-only        Output only JSON, skip graph generation
   --graph-only       Generate only the graph, skip JSON output
   --cypher           Also write a Cypher script for Neo4j
+  --out-dir <dir>    Write the .dot, .svg and .cypher files there (created if
+                     missing; default: the current directory)
   --quiet            Suppress console output during analysis
   --debug            Show detailed parsing information
 
@@ -84,12 +91,12 @@ file and one arrow per parent and child, left to right. These add detail back
   -h, --help         Show this help
 
 Exit status: 0 success, 1 usage error or missing file, 2 a file failed to parse,
-3 Graphviz failed (the picture is incomplete).
+3 Graphviz failed (the picture is incomplete), 4 an output file could not be written.
 
 Examples:
   react-ast-parser ./src/components/App.jsx
   react-ast-parser ./src/components/App.jsx --props --redux
-  react-ast-parser ./src/components/App.jsx --graph-only --imports
+  react-ast-parser ./src/components/App.jsx --graph-only --imports --out-dir graphs
 `);
 }
 
@@ -148,19 +155,30 @@ function run(args) {
     console.log(JSON.stringify(allComponents, null, 2));
   }
 
-  const outputStem = graphOutputStem(componentFilePath, allComponents.components[0]);
+  const writesFiles = config.cypher || config.outputFormat !== 'json';
+  if (writesFiles && config.outDir !== '.') {
+    try {
+      fs.mkdirSync(config.outDir, { recursive: true });
+    } catch (error) {
+      console.error(`✗ Could not create ${config.outDir}: ${error.message}`);
+      return 4;
+    }
+  }
+  // Relative, so messages name the file as the user would type it.
+  const outputStem = path.join(config.outDir, graphOutputStem(componentFilePath, allComponents.components[0]));
 
-  let graphFailed = false;
+  let graphResult = null;
   if (config.outputFormat === 'graph' || config.outputFormat === 'both') {
     if (!config.quiet) console.log('\nGenerating graph...');
-    graphFailed = generateGraph(allComponents, config.quiet, outputStem, config.graph) === 'failed';
+    graphResult = generateGraph(allComponents, config.quiet, outputStem, config.graph);
   }
 
-  if (config.cypher) writeCypher(allComponents, config.quiet, outputStem);
+  const cypherWritten = !config.cypher || writeCypher(allComponents, config.quiet, outputStem);
 
-  // 3: Graphviz failed, so the picture is missing. 2: some file failed to parse (all output is
-  // still written). 1: a usage error or a missing input file.
-  if (graphFailed) return 3;
+  // 3: Graphviz failed, so the picture is missing. 4: a .dot or .cypher file could not be written.
+  // 2: some file failed to parse (all output is still written). 1: a usage error or a missing input.
+  if (graphResult === 'failed') return 3;
+  if (graphResult === 'write-failed' || !cypherWritten) return 4;
   if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) return 2;
   return 0;
 }

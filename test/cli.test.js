@@ -193,3 +193,41 @@ test('--help wins over an unknown option', (t) => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /Usage: react-ast-parser/);
 });
+
+test('--out-dir writes the graph and Cypher files into a new directory', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--graph-only', '--cypher', '--quiet', '--out-dir', 'out/graphs']);
+  assert.equal(result.status, 0, result.stderr);
+  const files = fs.readdirSync(path.join(result.cwd, 'out', 'graphs'));
+  assert.ok(files.includes('App.dot') && files.includes('App.cypher'), files.join(', '));
+  assert.deepEqual(fs.readdirSync(result.cwd), ['out']);
+});
+
+test('--out-dir=<dir> works and names the files it wrote', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--graph-only', '--cypher', '--out-dir=graphs']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.split('\n').includes(`✓ Generated ${path.join('graphs', 'App.cypher')}`));
+});
+
+test('--out-dir without a directory exits 1', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--out-dir']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--out-dir needs a directory/);
+});
+
+test('an output file that cannot be written exits 4', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cwd, 'App.dot')); // a directory where the DOT file should go
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--graph-only', '--quiet'], cwd);
+  assert.equal(result.status, 4);
+  assert.match(result.stderr, /Failed to write App\.dot/);
+});
+
+test('an --out-dir that is a file exits 4', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(cwd, 'taken'), '');
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--graph-only', '--quiet', '--out-dir', 'taken'], cwd);
+  assert.equal(result.status, 4);
+  assert.match(result.stderr, /Could not create taken/);
+});

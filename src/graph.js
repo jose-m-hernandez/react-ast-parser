@@ -284,7 +284,8 @@ function generateDotContent(data, options = {}) {
 
 /**
  * Write DOT and SVG files with the given output stem. Returns true when the SVG was written,
- * 'failed' when Graphviz ran and failed, and false otherwise (no data, DOT not written, no Graphviz).
+ * 'failed' when Graphviz ran and failed, 'write-failed' when the DOT file could not be written,
+ * and false otherwise (no data, or no Graphviz).
  */
 function generateGraph(data, quiet = false, outputStem = 'graph', options = {}) {
   if (!data || !data.components) {
@@ -302,7 +303,7 @@ function generateGraph(data, quiet = false, outputStem = 'graph', options = {}) 
     if (!quiet) console.log(`✓ Generated ${dotFile}`);
   } catch (error) {
     console.error(`✗ Failed to write ${dotFile}: ${error.message}`);
-    return false;
+    return 'write-failed';
   }
 
   // Check if graphviz is available
