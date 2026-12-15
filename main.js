@@ -137,7 +137,7 @@ function resolveFile(resolvedPath, { componentsOnly, debug }, label) {
     return componentsOnly || SOURCE_EXTENSIONS.includes(path.extname(resolvedPath)) ? resolvedPath : null;
   }
 
-  if (!componentsOnly && !stats?.isDirectory() && path.extname(resolvedPath)) return null;
+  // A dotted name such as './notes.server' is tried with each extension too: '.server' is not an extension.
   const extensions = componentsOnly ? COMPONENT_EXTENSIONS : SOURCE_EXTENSIONS;
   const findFile = candidates => candidates.find(candidate => componentsOnly
     ? fs.existsSync(candidate)
@@ -159,16 +159,128 @@ function resolveFile(resolvedPath, { componentsOnly, debug }, label) {
   return null;
 }
 
+// A bare package name such as 'react' or '@radix-ui/react-dialog': not relative, absolute or an alias.
+function isPackageImport(source, folder) {
+  return Boolean(source) && !isRelativeImport(source) && !path.isAbsolute(source) && !aliasTargetsFor(source, folder);
+}
+
+const componentId = (filePath, name) => `${filePath}#${name}`;
+
+// The definition a file exports as default, else its first definition with JSX.
+function mainDefinition(info) {
+  if (!info?.definitions) return null;
+  const { components, exports } = info.definitions;
+  return components.find(definition => definition.name === exports.default) ||
+    components.find(definition => definition.hasJsx) || null;
+}
+
 function analyzeComponent(entryPath, config) {
   const { componentsOnly, debug, quiet } = config;
-  const records = new Map();
+  const files = new Map(); // filePath -> parsed file, in visit order
   const activeFiles = new Set();
-  const componentFiles = new Map([[entryPath, null]]);
+  const rendered = new Map(); // filePath -> names of definitions something renders
+  const wholeFile = new Map([[entryPath, null]]); // files shown as one component record, -> name a parent used
+  const childLinks = new Map(); // component id -> { child: target }
   const imports = [];
 
+  const markRendered = (filePath, name) => {
+    if (!rendered.has(filePath)) rendered.set(filePath, new Set());
+    rendered.get(filePath).add(name);
+  };
+
+  function resolverFor(filePath) {
+    const basePath = path.dirname(filePath);
+    const importer = path.basename(filePath);
+    const cache = new Map();
+    return (source, child) => {
+      if (componentsOnly) return resolveImportPath(source, basePath, config, child, importer);
+      if (!cache.has(source)) cache.set(source, resolveImportPath(source, basePath, config, child, importer));
+      return cache.get(source);
+    };
+  }
+
+  // The definition that `imported` names in a file, following re-exports. null when not found.
+  function findExport(filePath, imported, depth, seen = new Set()) {
+    const key = `${filePath}\0${imported}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const info = files.get(filePath)?.definitions;
+    if (!info) return null;
+    if (imported === '*' || imported === 'default') {
+      const main = imported === '*' ? mainDefinition(files.get(filePath)) : null;
+      if (main) return { filePath, name: main.name };
+    }
+    const local = info.exports[imported];
+    if (local) return { filePath, name: local };
+    const reexport = info.reexports[imported];
+    const resolve = resolverFor(filePath);
+    if (reexport) {
+      const target = resolve(reexport.source);
+      if (!target) return null;
+      visit(target, depth + 1);
+      return findExport(target, reexport.imported, depth, seen);
+    }
+    if (imported === 'default') return null;
+    for (const source of info.starExports) {
+      const target = resolve(source);
+      if (!target) continue;
+      visit(target, depth + 1);
+      const found = findExport(target, imported, depth, seen);
+      if (found) return found;
+    }
+    // Not exported under that name: a definition of that name, as a last resort.
+    return info.components.some(definition => definition.name === imported) ? { filePath, name: imported } : null;
+  }
+
+  // Where a JSX child of a component in filePath leads: { component }, { package }, or null.
+  function resolveChild(filePath, child, ref, depth) {
+    const file = files.get(filePath);
+    const resolve = resolverFor(filePath);
+    if (ref?.kind === 'local') return { filePath, name: ref.name };
+    // Without a reference (a file shown whole), fall back to the import bound to the element's root.
+    const importName = child.split('.')[0];
+    const source = ref?.kind === 'import' ? ref.source : ref ? undefined : file.data.importMap[importName];
+    if (isPackageImport(source, path.dirname(filePath))) return { package: source };
+    const target = resolve(source, child);
+    if (!target) return null;
+    visit(target, depth + 1);
+    const imported = ref?.kind === 'import' ? ref.imported : 'default';
+    const found = findExport(target, imported, depth);
+    if (found) return found;
+    // A file without a matching definition is shown whole, as before.
+    const targetFile = files.get(target);
+    const main = targetFile && !targetFile.data.error && mainDefinition(targetFile);
+    if (main && imported !== 'default') return { filePath: target, name: main.name };
+    if (!wholeFile.get(target)) wholeFile.set(target, child);
+    return { filePath: target, whole: true };
+  }
+
+  function linkChildren(filePath, ownerId, children, refs, depth) {
+    const links = {};
+    for (const child of children) {
+      if (debug) console.debug(`Processing child: ${child}`);
+      const ref = refs ? refs[child] : undefined;
+      const target = resolveChild(filePath, child, ref, depth);
+      if (target?.package) {
+        links[child] = target;
+      } else if (target) {
+        if (!target.whole) markRendered(target.filePath, target.name);
+        links[child] = target;
+      } else {
+        console.warn(`⚠️  Could not resolve component '${child}' from ${path.basename(filePath)}`);
+        const importMap = files.get(filePath).data.importMap;
+        if (debug && Object.keys(importMap).length) {
+          const suggestions = Object.entries(importMap).map(([name, imp]) => `${name} -> ${imp}`);
+          console.debug(`    Available imports:\n    ${suggestions.join('\n    ')}`);
+        }
+      }
+    }
+    childLinks.set(ownerId, links);
+  }
+
   function visit(filePath, depth = 0) {
-    if (records.has(filePath) || activeFiles.has(filePath)) {
-      if (componentsOnly || activeFiles.has(filePath)) {
+    if (files.has(filePath) || activeFiles.has(filePath)) {
+      if (activeFiles.has(filePath)) {
         if (debug) console.debug(`  [DEBUG] Circular import detected: ${filePath}`);
         console.warn(`⚠️  Circular import detected: ${path.basename(filePath)}`);
       }
@@ -187,58 +299,39 @@ function analyzeComponent(entryPath, config) {
       }
 
       const fileContent = fs.readFileSync(filePath, 'utf-8');
-      const { importSources = [], hasJsx, ...data } = parseComponentForStateAndRedux(
-        fileContent, [], filePath, !componentsOnly
+      const { importSources = [], hasJsx, definitions, ...data } = parseComponentForStateAndRedux(
+        fileContent, [], filePath, !componentsOnly, true
       );
-      if (hasJsx && !componentFiles.has(filePath)) componentFiles.set(filePath, null);
-      records.set(filePath, data);
+      const file = { data, hasJsx, definitions };
+      files.set(filePath, file);
 
       if (data.error) {
         console.warn(`⚠️  Parse error in ${path.basename(filePath)}: ${data.error}`);
         return;
       }
 
+      const withJsx = definitions.components.filter(definition => definition.hasJsx);
+      const showWhole = !withJsx.length && (wholeFile.has(filePath) || hasJsx || definitions.unownedJsx);
       if (!quiet) {
-        if (componentsOnly || componentFiles.has(filePath)) logTree(data, depth);
+        if (withJsx.length) withJsx.forEach(definition => logTree(definition, depth));
+        else if (showWhole || componentsOnly) logTree(data, depth);
         else console.log(`${'  '.repeat(depth)}- ${path.basename(filePath)} (module)`);
       }
 
-      const basePath = path.dirname(filePath);
-      const importer = path.basename(filePath);
-      const resolved = new Map();
-      const resolve = (source, child) => {
-        if (componentsOnly) return resolveImportPath(source, basePath, config, child, importer);
-        if (!resolved.has(source)) resolved.set(source, resolveImportPath(source, basePath, config, child, importer));
-        return resolved.get(source);
-      };
-      const renderTargets = {};
-      const childPaths = new Set();
-
-      for (const child of data.children) {
-        if (debug) console.debug(`Processing child: ${child}`);
-        // <Mod.Inner /> is recorded as 'Mod.Inner'; the import is bound to 'Mod'.
-        const importName = child.split('.')[0];
-        const target = resolve(data.importMap[importName], child);
-        if (target) {
-          if (!componentFiles.get(target)) componentFiles.set(target, child);
-          renderTargets[child] = target;
-          childPaths.add(target);
-          visit(target, depth + 1);
-        } else {
-          console.warn(`⚠️  Could not resolve component '${child}' from ${path.basename(filePath)}`);
-          if (debug && Object.keys(data.importMap).length) {
-            const suggestions = Object.entries(data.importMap).map(([name, imp]) => `${name} -> ${imp}`);
-            console.debug(`    Available imports:\n    ${suggestions.join('\n    ')}`);
-          }
+      if (withJsx.length) {
+        for (const definition of withJsx) {
+          linkChildren(filePath, componentId(filePath, definition.name), definition.children, definitions.childRefs, depth);
         }
+      } else if (showWhole) {
+        linkChildren(filePath, filePath, data.children, null, depth);
       }
 
       if (componentsOnly) return;
-      if (childPaths.size) data.renderTargets = renderTargets;
+      const resolve = resolverFor(filePath);
       const targets = new Set(importSources.map(source => resolve(source)).filter(Boolean));
       for (const target of targets) {
         imports.push({ source: filePath, target });
-        if (!childPaths.has(target)) visit(target, depth + 1);
+        visit(target, depth + 1);
       }
     } catch (error) {
       console.error(`✗ Error analyzing ${path.basename(filePath)}: ${error.message}`);
@@ -249,22 +342,67 @@ function analyzeComponent(entryPath, config) {
   }
 
   visit(entryPath);
+
+  // Records: per file in visit order, one per definition with JSX or rendered by something,
+  // in source order; or one for the whole file when it has no such definition.
   const components = [];
   const modules = [];
-  for (const [filePath, data] of records) {
-    if (componentFiles.has(filePath)) {
-      const referencedName = componentFiles.get(filePath);
-      if (data.error && referencedName) data.name = referencedName;
-      components.push(data);
-    } else {
+  const wholeName = (filePath, data) => {
+    const referencedName = wholeFile.get(filePath);
+    return (data.error || data.name === 'Unknown') && referencedName ? referencedName : data.name;
+  };
+  const idOf = new Map(); // "filePath\0name" or filePath (whole file) -> record id
+  for (const [filePath, { data, hasJsx, definitions }] of files) {
+    const included = data.error ? [] : definitions.components.filter(definition =>
+      definition.hasJsx || rendered.get(filePath)?.has(definition.name));
+    if (included.length) {
+      for (const definition of included) {
+        const id = componentId(filePath, definition.name);
+        idOf.set(`${filePath}\0${definition.name}`, id);
+        const { name, state, reduxProps, actions, children, props, exports } = definition;
+        components.push({
+          name, state, reduxProps, actions, children, props, importMap: data.importMap, filePath, id, exports,
+        });
+      }
+    } else if (wholeFile.has(filePath) || (!componentsOnly && (hasJsx || definitions?.unownedJsx))) {
+      const name = wholeName(filePath, data);
+      const id = componentId(filePath, name);
+      idOf.set(filePath, id);
+      const { name: _name, ...rest } = data;
+      components.push({ name, ...rest, id, exports: [] });
+    } else if (!componentsOnly) {
       const name = data.name === 'Unknown' || data.error ? path.parse(filePath).name : data.name;
       modules.push({ name, filePath, ...(data.error && { error: data.error }) });
     }
   }
+
+  // Wire each child to the record it resolved to.
+  for (const record of components) {
+    const links = childLinks.get(record.id) || childLinks.get(record.filePath) || {};
+    const childIds = {};
+    const childPackages = {};
+    const renderTargets = {};
+    for (const [child, target] of Object.entries(links)) {
+      if (target.package) {
+        childPackages[child] = target.package;
+        continue;
+      }
+      const id = target.whole
+        ? idOf.get(target.filePath)
+        : idOf.get(`${target.filePath}\0${target.name}`) || idOf.get(target.filePath);
+      if (!id) continue;
+      childIds[child] = id;
+      renderTargets[child] = target.filePath;
+    }
+    record.childIds = childIds;
+    record.childPackages = childPackages;
+    if (!componentsOnly && Object.keys(renderTargets).length) record.renderTargets = renderTargets;
+  }
+
   return componentsOnly ? { components } : {
     components,
     modules,
-    imports: imports.filter(({ target }) => records.has(target)),
+    imports: imports.filter(({ target }) => files.has(target)),
   };
 }
 
@@ -276,8 +414,11 @@ function parseArgs() {
     quiet: false,
     cypher: false,
     componentsOnly: false,
+    help: false,
     outputFormat: 'both', // 'both', 'json', 'graph'
+    graph: { props: false, imports: false, packages: false, redux: false },
   };
+  const graphFlags = { '--props': 'props', '--imports': 'imports', '--packages': 'packages', '--redux': 'redux' };
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--debug') {
@@ -292,6 +433,10 @@ function parseArgs() {
       config.outputFormat = 'json';
     } else if (args[i] === '--graph-only') {
       config.outputFormat = 'graph';
+    } else if (graphFlags[args[i]]) {
+      config.graph[graphFlags[args[i]]] = true;
+    } else if (args[i] === '--help' || args[i] === '-h') {
+      config.help = true;
     } else if (!args[i].startsWith('--')) {
       config.filePath = args[i];
     }
@@ -312,23 +457,43 @@ function printUsage() {
   console.log(`
 Usage: node main.js <component-file-path> [options]
 
-Options:
-  --debug          Show detailed parsing information
-  --quiet          Suppress console output during analysis
-  --json-only      Output only JSON, skip graph generation
-  --graph-only     Generate only the graph, skip JSON output
-  --components-only Follow only imports used as JSX children
-  --cypher         Also write a Cypher script for Neo4j
+Output:
+  --json-only        Output only JSON, skip graph generation
+  --graph-only       Generate only the graph, skip JSON output
+  --cypher           Also write a Cypher script for Neo4j
+  --quiet            Suppress console output during analysis
+  --debug            Show detailed parsing information
+
+What to follow:
+  --components-only  Follow only imports used as JSX children
+
+The graph shows, by default, one box per component reachable from the entry
+file and one arrow per parent and child, left to right. These add detail back
+(the JSON always has everything):
+  --props            Prop names on the render arrows
+  --imports          Every component, other source files, import arrows and folders
+  --packages         Components from packages, such as Fragment or SheetPrimitive.Root
+  --redux            The Redux store, the store keys each component reads and its actions
+
+  -h, --help         Show this help
+
+Exit status: 0 success, 1 usage error or missing file, 2 a file failed to parse,
+3 Graphviz failed (the picture is incomplete).
 
 Examples:
   node main.js ./src/components/App.jsx
-  node main.js ./src/components/App.jsx --debug
-  node main.js ./src/components/App.jsx --graph-only
+  node main.js ./src/components/App.jsx --props --redux
+  node main.js ./src/components/App.jsx --graph-only --imports
 `);
 }
 
 // Parse command line arguments
 const config = parseArgs();
+
+if (config.help) {
+  printUsage();
+  process.exit(0);
+}
 
 if (!config.filePath) {
   console.error('Error: No component file path provided.');
@@ -366,18 +531,22 @@ if (config.outputFormat === 'json' || config.outputFormat === 'both') {
 const outputStem = graphOutputStem(componentFilePath, allComponents.components[0]);
 
 // Generate graph if requested
+let graphFailed = false;
 if (config.outputFormat === 'graph' || config.outputFormat === 'both') {
   if (!config.quiet) {
     console.log('\nGenerating graph...');
   }
-  generateGraph(allComponents, config.quiet, outputStem);
+  graphFailed = generateGraph(allComponents, config.quiet, outputStem, config.graph) === 'failed';
 }
 
 if (config.cypher) {
   writeCypher(allComponents, config.quiet, outputStem);
 }
 
-// Exit 2: some file failed to parse (1 is a usage error or a missing input file). All output is already written.
-if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) {
+// Exit 3: Graphviz failed, so the picture is missing. Exit 2: some file failed to parse (all output is
+// still written). 1 is a usage error or a missing input file.
+if (graphFailed) {
+  process.exitCode = 3;
+} else if ([...allComponents.components, ...(allComponents.modules || [])].some(record => record.error)) {
   process.exitCode = 2;
 }

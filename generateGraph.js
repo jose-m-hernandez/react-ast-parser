@@ -1,8 +1,9 @@
-const { execFile, execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const PROP_LABEL_LIMIT = 4;
+const PACKAGE_TINT = '#f2f2f2';
 
 const GRAPH_STYLE = {
   background: '#fcfcfc',
@@ -33,12 +34,12 @@ function edgeLabel(lines) {
   return `<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" BGCOLOR="${GRAPH_STYLE.card}"><TR><TD>${text}</TD></TR></TABLE>>`;
 }
 
-function fileGroups(components, modules, rootDir, nodeIds) {
+// nodes: [{ filePath, id, error }], id being the DOT node id
+function fileGroups(nodes, rootDir) {
   const directories = new Map();
   const fileTypes = new Set();
   const grouped = new Set();
-  for (const { filePath, error } of [...components, ...modules]) {
-    const id = nodeIds.get(filePath);
+  for (const { filePath, error, id } of nodes) {
     if (!filePath || grouped.has(id)) continue;
     const directory = path.relative(rootDir, path.dirname(filePath)).split(path.sep).join('/') || '.';
     const type = fileType(filePath);
@@ -65,12 +66,14 @@ function fileGroups(components, modules, rootDir, nodeIds) {
   return { dot, fileTypes };
 }
 
-function graphLegend(fileTypes, { renders, imports, redux, hasParseErrors }) {
+function graphLegend(fileTypes, { renders, imports, redux, hasParseErrors, hasUnresolved, hasPackages }) {
   const { error, card, groupBorder, labelSize, subtleForeground, reduxTint } = GRAPH_STYLE;
   const rows = [...fileTypes].sort().map(type =>
     `<TR><TD BGCOLOR="${fileTypeTint(type)}">${escapeHtml(type)}</TD></TR>`
   );
   if (redux) rows.push(`<TR><TD BGCOLOR="${reduxTint}">Redux Store</TD></TR>`);
+  if (hasPackages) rows.push(`<TR><TD BGCOLOR="${PACKAGE_TINT}">From a package</TD></TR>`);
+  if (hasUnresolved) rows.push('<TR><TD STYLE="dashed">Not resolved</TD></TR>');
   if (hasParseErrors) rows.push(`<TR><TD COLOR="${error}"><FONT COLOR="${error}">Parse error</FONT></TD></TR>`);
   if (renders) rows.push('<TR><TD ALIGN="LEFT">Solid: renders</TD></TR>');
   if (imports) rows.push('<TR><TD ALIGN="LEFT">Dashed: imports</TD></TR>');
@@ -96,18 +99,35 @@ function isGraphvizAvailable() {
   }
 }
 
+const STATE_LABEL_LIMIT = 3;
+
+function stateLine(state) {
+  if (!state || (Array.isArray(state) && !state.length)) return null;
+  const names = Array.isArray(state) ? state : [state];
+  const shown = names.slice(0, STATE_LABEL_LIMIT).join(', ');
+  return names.length > STATE_LABEL_LIMIT ? `${shown} +${names.length - STATE_LABEL_LIMIT} more` : shown;
+}
+
 /**
- * Generate a Graphviz DOT representation of the component tree
+ * Generate a Graphviz DOT representation of the component tree.
+ *
+ * By default: one node per component reachable by render edges from the entry file's components,
+ * one arrow per parent and child, left to right. Options add detail back:
+ *   props    - prop names on render arrows
+ *   imports  - every component, the other source files, import arrows, and folder clusters
+ *   packages - components from packages (react, next/link, @radix-ui/...)
+ *   redux    - the Redux store and its read and action arrows
  */
-function generateDotContent(data) {
+function generateDotContent(data, options = {}) {
   const {
     background, card, foreground, subtleForeground, groupBorder, edge, error, reduxTint,
     font, nodeSize, detailSize, labelSize, nodeWidth, edgeWidth,
   } = GRAPH_STYLE;
+  const show = { props: false, imports: false, packages: false, redux: false, ...options };
   let dotContent = 'digraph G {\n';
-  dotContent += '  rankdir=TB;\n';
-  dotContent += '  nodesep=0.5;\n';
-  dotContent += '  ranksep=0.8;\n';
+  dotContent += '  rankdir=LR;\n';
+  dotContent += '  nodesep=0.3;\n';
+  dotContent += '  ranksep=0.6;\n';
   dotContent += `  graph [bgcolor="${background}", fontname="${font}", fontsize=${nodeSize}, fontcolor="${subtleForeground}", color="${groupBorder}", penwidth=${nodeWidth}, labeljust=l, labelloc=b];\n`;
   dotContent += `  node [shape=box, style="rounded,filled", fillcolor="${card}", color="${edge}", penwidth=${nodeWidth}, fontname="${font}", fontsize=${nodeSize}, fontcolor="${foreground}"];\n`;
   dotContent += `  edge [color="${edge}", penwidth=${edgeWidth}, fontname="${font}", fontsize=${labelSize}, fontcolor="${subtleForeground}"];\n`;
@@ -115,123 +135,164 @@ function generateDotContent(data) {
   const components = data?.components || [];
   const modules = data?.modules || [];
   const rootDir = path.dirname(components[0]?.filePath || '.');
-  const componentNames = new Map(components.map(record => [record.filePath, record.name]));
-  const nodeIds = new Map(componentNames);
-  const renderEdges = new Set();
-  const reduxEdges = new Set();
-  const errorStyle = `style=rounded, color="${error}", fontcolor="${error}"`;
-  let hasParseErrors = false;
+  const relativeFile = filePath => path.relative(rootDir, filePath).split(path.sep).join('/');
+  // One node per component record. The DOT id is the component name, or the name and its file
+  // when two records share a name.
+  const recordId = record => record.id || `${record.filePath}#${record.name}`;
+  const byId = new Map(components.map(record => [recordId(record), record]));
+  const nameCounts = new Map();
+  for (const record of components) nameCounts.set(record.name, (nameCounts.get(record.name) || 0) + 1);
+  const componentIds = new Map(components.map(record => [recordId(record),
+    nameCounts.get(record.name) > 1 && record.filePath ? `${record.name} (${relativeFile(record.filePath)})` : record.name]));
 
-  // Generate nodes and edges
-  components.forEach(component => {
-    const id = JSON.stringify(component.name);
+  // Records drawn: all of them in the file view (imports), else those the entry file's components reach.
+  let drawn = components;
+  if (!show.imports && components.length) {
+    const entryFile = components[0].filePath;
+    const reached = new Set();
+    const queue = components.filter(record => record.filePath === entryFile).map(recordId);
+    while (queue.length) {
+      const id = queue.shift();
+      if (reached.has(id) || !byId.has(id)) continue;
+      reached.add(id);
+      queue.push(...Object.values(byId.get(id).childIds || {}));
+    }
+    drawn = components.filter(record => reached.has(recordId(record)));
+  }
+
+  // A file's own node, for import edges: the record exported as default, else its first record.
+  const nodeIds = new Map();
+  for (const record of drawn) {
+    if (!nodeIds.has(record.filePath) || record.exports?.includes('default')) {
+      nodeIds.set(record.filePath, componentIds.get(recordId(record)));
+    }
+  }
+  const renderEdges = new Set();
+  const renderedFiles = new Set(); // "sourceFile\0targetFile" for every render edge between two records
+  const reduxEdges = new Set();
+  const extraNodes = new Map(); // DOT id -> node statement, for package and unresolved children
+  const errorStyle = `style=rounded, color="${error}", fontcolor="${error}"`;
+  const fileTypes = new Set();
+  let hasParseErrors = false;
+  let hasUnresolved = false;
+  let hasPackages = false;
+
+  for (const component of drawn) {
+    const id = JSON.stringify(componentIds.get(recordId(component)));
     const style = component.error
       ? errorStyle
       : component.filePath
         ? `fillcolor="${fileTypeTint(fileType(component.filePath))}"`
         : '';
-    const stateText = component.error
+    if (component.filePath && !component.error) fileTypes.add(fileType(component.filePath));
+    const detail = component.error
       ? `Error: ${component.error.substring(0, 30)}...`
-      : component.state
-        ? Array.isArray(component.state)
-          ? component.state.join(', ')
-          : component.state
-        : 'None';
+      : stateLine(component.state) && `State: ${stateLine(component.state)}`;
+    if (component.error) hasParseErrors = true;
+    const detailHtml = detail
+      ? `<BR/><FONT POINT-SIZE="${detailSize}" COLOR="${component.error ? error : subtleForeground}">${escapeHtml(String(detail))}</FONT>`
+      : '';
+    dotContent += `  ${id} [label=<${escapeHtml(component.name || 'component')}${detailHtml}>${style ? `, ${style}` : ''}];\n`;
 
-    if (component.error) {
-      hasParseErrors = true;
+    // One arrow per parent and child node, with the props merged across the child's uses.
+    const propsByTarget = new Map();
+    for (const child of Array.isArray(component.children) ? component.children : []) {
+      const targetId = component.childIds?.[child];
+      const packageName = component.childPackages?.[child];
+      let target;
+      if (targetId && byId.has(targetId)) {
+        target = componentIds.get(targetId);
+        renderedFiles.add(`${component.filePath}\0${byId.get(targetId).filePath}`);
+      } else if (packageName) {
+        if (!show.packages) continue;
+        target = `package:${packageName}:${child}`;
+        hasPackages = true;
+        extraNodes.set(target, `  ${JSON.stringify(target)} [label=<${escapeHtml(child)}<BR/><FONT POINT-SIZE="${detailSize}" COLOR="${subtleForeground}">${escapeHtml(packageName)}</FONT>>, fillcolor="${PACKAGE_TINT}", color="${groupBorder}"];\n`);
+      } else {
+        target = `unresolved:${child}`;
+        hasUnresolved = true;
+        extraNodes.set(target, `  ${JSON.stringify(target)} [label=${JSON.stringify(child)}, style="rounded,dashed"];\n`);
+      }
+      const props = component.props?.[child] || [];
+      propsByTarget.set(target, [...new Set([...(propsByTarget.get(target) || []), ...props])]);
+    }
+    for (const [target, props] of propsByTarget) {
+      const edgeKey = `${id} -> ${JSON.stringify(target)}`;
+      if (renderEdges.has(edgeKey)) continue;
+      renderEdges.add(edgeKey);
+      const labelLines = props.slice(0, PROP_LABEL_LIMIT);
+      if (props.length > PROP_LABEL_LIMIT) labelLines.push(`+${props.length - PROP_LABEL_LIMIT} more`);
+      dotContent += show.props && labelLines.length
+        ? `  ${edgeKey} [label=${edgeLabel(['Props:', ...labelLines])}];\n`
+        : `  ${edgeKey};\n`;
     }
 
-    dotContent += `  ${id} [label=<${escapeHtml(component.name || 'component')}<BR/><FONT POINT-SIZE="${detailSize}" COLOR="${component.error ? error : subtleForeground}">State: ${escapeHtml(String(stateText))}</FONT>
-    >${style ? `, ${style}` : ''}];\n`;
-
-    // Draw one arrow per unique child component
-    if (component.children && Array.isArray(component.children)) {
-      const propsByTarget = new Map();
-      for (const child of component.children) {
-        const target = componentNames.get(component.renderTargets?.[child]) || child;
-        const props = component.props?.[child] || [];
-        if (propsByTarget.has(target)) {
-          propsByTarget.set(target, [...new Set([...propsByTarget.get(target), ...props])]);
-        } else {
-          propsByTarget.set(target, props);
-        }
-      }
-      for (const [target, props] of propsByTarget) {
-        const labelLines = props.slice(0, PROP_LABEL_LIMIT);
-        if (props.length > PROP_LABEL_LIMIT) {
-          labelLines.push(`+${props.length - PROP_LABEL_LIMIT} more`);
-        }
-        const label = edgeLabel(labelLines.length ? ['Props:', ...labelLines] : []);
-        const edgeKey = `${id} -> ${JSON.stringify(target)}`;
-
-        if (!renderEdges.has(edgeKey)) {
-          dotContent += `  ${edgeKey} [label=${label}, style=solid];\n`;
-          renderEdges.add(edgeKey);
-        }
-      }
-    }
-
-    // Draw Redux-related edges
-    if (component.reduxProps && Array.isArray(component.reduxProps)) {
-      component.reduxProps.forEach(prop => {
+    if (show.redux) {
+      for (const prop of Array.isArray(component.reduxProps) ? component.reduxProps : []) {
         reduxEdges.add(`  "Redux Store" -> ${id} [label=${edgeLabel([prop])}, style=dotted];\n`);
-      });
-    }
-
-    // Draw Redux action edges
-    if (component.actions && Array.isArray(component.actions)) {
-      component.actions.forEach(action => {
+      }
+      for (const action of Array.isArray(component.actions) ? component.actions : []) {
         reduxEdges.add(`  ${id} -> "Redux Store" [label=${edgeLabel([action])}, style=dotted];\n`);
-      });
+      }
     }
-  });
+  }
+  dotContent += [...extraNodes.values()].join('');
 
   if (reduxEdges.size) {
     dotContent += `  "Redux Store" [fillcolor="${reduxTint}"];\n`;
     dotContent += [...reduxEdges].join('');
   }
 
-  for (const module of modules) {
-    const file = path.relative(rootDir, module.filePath).split(path.sep).join('/');
-    const id = `module:${file}`;
-    nodeIds.set(module.filePath, id);
-    const label = module.error ? `${file}\nError: ${module.error.slice(0, 30)}...` : file;
-    const style = module.error ? errorStyle : `fillcolor="${fileTypeTint(fileType(module.filePath))}"`;
-    if (module.error) hasParseErrors = true;
-    dotContent += `  ${JSON.stringify(id)} [label=${JSON.stringify(label)}, ${style}];\n`;
-  }
-
   let hasImports = false;
-  for (const { source, target } of data?.imports || []) {
-    if (!nodeIds.has(source) || !nodeIds.has(target)) continue;
-    const edge = `${JSON.stringify(nodeIds.get(source))} -> ${JSON.stringify(nodeIds.get(target))}`;
-    if (renderEdges.has(edge)) continue;
-    dotContent += `  ${edge} [label=${edgeLabel(['imports'])}, style=dashed];\n`;
-    hasImports = true;
+  let groups = '';
+  if (show.imports) {
+    for (const module of modules) {
+      const file = relativeFile(module.filePath);
+      const id = `module:${file}`;
+      nodeIds.set(module.filePath, id);
+      const label = module.error ? `${file}\nError: ${module.error.slice(0, 30)}...` : file;
+      const style = module.error ? errorStyle : `fillcolor="${fileTypeTint(fileType(module.filePath))}"`;
+      if (module.error) hasParseErrors = true;
+      dotContent += `  ${JSON.stringify(id)} [label=${JSON.stringify(label)}, ${style}];\n`;
+    }
+    for (const { source, target } of data?.imports || []) {
+      if (!nodeIds.has(source) || !nodeIds.has(target)) continue;
+      const importEdge = `${JSON.stringify(nodeIds.get(source))} -> ${JSON.stringify(nodeIds.get(target))}`;
+      if (renderEdges.has(importEdge) || renderedFiles.has(`${source}\0${target}`)) continue;
+      dotContent += `  ${importEdge} [label=${edgeLabel(['imports'])}, style=dashed];\n`;
+      hasImports = true;
+    }
+    const clustered = fileGroups([
+      ...drawn.map(record => ({ ...record, id: componentIds.get(recordId(record)) })),
+      ...modules.map(record => ({ ...record, id: nodeIds.get(record.filePath) })),
+    ], rootDir);
+    groups = clustered.dot;
+    for (const type of clustered.fileTypes) fileTypes.add(type);
   }
 
-  const groups = fileGroups(components, modules, rootDir, nodeIds);
-  dotContent += groups.dot + graphLegend(groups.fileTypes, {
+  dotContent += groups + graphLegend(fileTypes, {
     renders: renderEdges.size,
     imports: hasImports,
     redux: reduxEdges.size,
     hasParseErrors,
+    hasUnresolved,
+    hasPackages,
   }) + '}';
 
   return { dotContent, hasParseErrors };
 }
 
 /**
- * Write DOT and SVG files with the given output stem.
+ * Write DOT and SVG files with the given output stem. Returns true when the SVG was written,
+ * 'failed' when Graphviz ran and failed, and false otherwise (no data, DOT not written, no Graphviz).
  */
-function generateGraph(data, quiet = false, outputStem = 'graph') {
+function generateGraph(data, quiet = false, outputStem = 'graph', options = {}) {
   if (!data || !data.components) {
     if (!quiet) console.error('✗ No component data provided');
     return false;
   }
 
-  const { dotContent, hasParseErrors } = generateDotContent(data);
+  const { dotContent, hasParseErrors } = generateDotContent(data, options);
 
   // Write DOT file
   const dotFile = `${outputStem}.dot`;
@@ -253,22 +314,26 @@ function generateGraph(data, quiet = false, outputStem = 'graph') {
     return false;
   }
 
-  // Generate SVG from DOT
-  execFile('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(svgFile)], (error) => {
-    if (error) {
-      console.error(`✗ Graphviz error: ${error.message}`);
-      return false;
+  // Generate SVG from DOT. A failure (often on a large graph) leaves no picture or a partial one,
+  // so any partial SVG is removed and the caller exits non-zero.
+  const run = spawnSync('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(svgFile)], { encoding: 'utf8' });
+  if (run.error || run.status !== 0) {
+    const reason = run.error ? run.error.message
+      : run.signal ? `killed by ${run.signal}` : `exit code ${run.status}`;
+    const detail = (run.stderr || '').trim().split('\n').slice(0, 5).join('\n');
+    fs.rmSync(svgFile, { force: true });
+    console.error(`✗ Graphviz failed (${reason})${detail ? `:\n${detail}` : ''}`);
+    console.error(`✗ The picture is incomplete: no ${svgFile} was written. ${dotFile} is complete.`);
+    return 'failed';
+  }
+  if (!quiet) {
+    console.log(`✓ Generated ${svgFile}`);
+    if (hasParseErrors) {
+      console.warn(`\n⚠️  Note: Some components had parse errors (shown in red). Check the --debug flag for details.`);
     }
-    if (!quiet) {
-      console.log(`✓ Generated ${svgFile}`);
-      if (hasParseErrors) {
-        console.warn(`\n⚠️  Note: Some components had parse errors (shown in red). Check the --debug flag for details.`);
-      }
-    }
-    return true;
-  });
-
+  }
   return true;
 }
 
 module.exports = generateGraph;
+module.exports.generateDotContent = generateDotContent;

@@ -44,18 +44,18 @@ test('default JSON follows static relative dependencies separately from JSX chil
   ]);
 });
 
-test('DOT draws one edge for a rendered import while Cypher keeps both relationships', (t) => {
+test('with --imports, DOT draws one edge for a rendered import while Cypher keeps both relationships', (t) => {
   const dir = createProject(t, {
     'Dashboard.jsx': "import Tile, { Panel as Card } from './Panel'; import './helpers'; export default function Dashboard() { return <><Tile id='x' /><Card title='y' /></>; }",
     'Panel.jsx': 'export function Panel() { return <div />; } export default Panel;',
     'helpers.js': "import './more'; export const count = 1;",
     'more.js': 'export const count = 2;',
   });
-  const result = runCli(t, [path.join(dir, 'Dashboard.jsx'), '--quiet', '--graph-only', '--cypher']);
+  const result = runCli(t, [path.join(dir, 'Dashboard.jsx'), '--quiet', '--graph-only', '--cypher', '--imports', '--props']);
   assert.equal(result.status, 0);
   const dot = fs.readFileSync(path.join(result.cwd, 'Dashboard.dot'), 'utf8');
   const cypher = fs.readFileSync(path.join(result.cwd, 'Dashboard.cypher'), 'utf8');
-  assert.match(dot, /"Dashboard" -> "Panel" \[.*>Props:<BR ALIGN="LEFT"\/>id<BR ALIGN="LEFT"\/>title<.*style=solid/);
+  assert.match(dot, /"Dashboard" -> "Panel" \[label=.*>Props:<BR ALIGN="LEFT"\/>id<BR ALIGN="LEFT"\/>title<.*\];/);
   if (!result.stderr.includes('Graphviz is not installed')) {
     const svg = fs.readFileSync(path.join(result.cwd, 'Dashboard.svg'), 'utf8');
     assert.match(svg, /module:helpers\.js/);
@@ -147,4 +147,32 @@ test('--components-only ignores an imported but unrendered broken module', (t) =
   const data = JSON.parse(result.stdout);
   assert.deepEqual(Object.keys(data), ['components']);
   assert.deepEqual(data.components.map(c => c.name), ['Dashboard', 'Panel']);
+});
+
+test('an import of a dotted file name is followed: the suffix is not read as an extension', (t) => {
+  const dir = createProject(t, {
+    'Page.jsx': `
+      import { getNotes } from './notes.server';
+      import Card from './Card.client';
+      import { Chart } from '@/charts/line.chart';
+      import './missing.server';
+      export default function Page() { return <Card notes={getNotes()}><Chart /></Card>; }
+    `,
+    'notes.server.js': "import { format } from './format'; export const getNotes = () => [format(1)];",
+    'format.js': 'export const format = n => String(n);',
+    'Card.client.tsx': 'export default function Card({ children }) { return <div>{children}</div>; }',
+    'charts/line.chart.jsx': 'export function Chart() { return <svg />; }',
+    'jsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }',
+  });
+  for (const mode of [[], ['--components-only']]) {
+    const result = runCli(t, [path.join(dir, 'Page.jsx'), '--quiet', '--json-only', ...mode]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /Could not resolve (component|alias)/);
+    const { components, modules } = JSON.parse(result.stdout);
+    assert.deepEqual(components.map(c => path.relative(dir, c.filePath)), [
+      'Page.jsx', 'Card.client.tsx', path.join('charts', 'line.chart.jsx'),
+    ]);
+    if (mode.length) continue;
+    assert.deepEqual(modules.map(m => path.relative(dir, m.filePath)), ['notes.server.js', 'format.js']);
+  }
 });
