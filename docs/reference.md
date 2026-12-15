@@ -123,10 +123,10 @@ Run with `--debug` to see how each import resolves and which imports a file had.
 | Status | Meaning |
 | --- | --- |
 | 0 | Success. Also when Graphviz is not installed: the DOT file is written and the CLI prints how to convert it. |
-| 1 | Usage error (no file, an unknown option, a second file) or the input file does not exist. |
+| 1 | Usage error (no file, an unknown option, a second file), or the input is missing, a directory, or a file that cannot be read. Nothing is written. |
 | 2 | A file failed to parse. All output is still written. |
-| 3 | Graphviz is installed but failed, so the SVG is missing. The DOT file is complete. Takes precedence over 2 and 4. |
-| 4 | A `.dot` or `.cypher` file, or the `--out-dir` directory, could not be written. Takes precedence over 2. |
+| 3 | Graphviz is installed but failed, so no new SVG is written. An SVG from an earlier run is kept. The DOT file is complete. Takes precedence over 2 and 4. |
+| 4 | A `.dot` or `.cypher` file, or the `--out-dir` directory, could not be written, a partial `.svg` could not be removed, or a finished picture could not be published: an existing `.svg` that is read-only or a symbolic link is not replaced. Takes precedence over 2. |
 
 ## Tests
 

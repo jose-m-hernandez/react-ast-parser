@@ -39,7 +39,10 @@ function parseArgs(args) {
     } else if (graphFlags[args[i]]) {
       config.graph[graphFlags[args[i]]] = true;
     } else if (args[i] === '--out-dir' || args[i].startsWith('--out-dir=')) {
-      const value = args[i] === '--out-dir' ? args[++i] : args[i].slice('--out-dir='.length);
+      let value;
+      if (args[i] !== '--out-dir') value = args[i].slice('--out-dir='.length);
+      // A following option is not the directory; --out-dir=<dir> still allows a leading hyphen.
+      else if (!/^-./.test(args[i + 1] ?? '')) value = args[++i];
       if (!value) config.error ||= '--out-dir needs a directory.';
       else config.outDir = value;
     } else if (args[i] === '--help' || args[i] === '-h') {
@@ -90,8 +93,9 @@ file and one arrow per parent and child, left to right. These add detail back
 
   -h, --help         Show this help
 
-Exit status: 0 success, 1 usage error or missing file, 2 a file failed to parse,
-3 Graphviz failed (the picture is incomplete), 4 an output file could not be written.
+Exit status: 0 success, 1 usage error, or an input that is missing, a directory or unreadable,
+2 a file failed to parse, 3 Graphviz failed (the picture is incomplete), 4 an output file could
+not be written.
 
 Examples:
   react-ast-parser ./src/components/App.jsx
@@ -137,6 +141,19 @@ function run(args) {
     console.error(`Error: Component file not found at ${componentFilePath}`);
     return 1;
   }
+  // Checked before any output: an empty analysis would overwrite an earlier run's files.
+  if (!fs.statSync(componentFilePath).isFile()) {
+    console.error(`Error: Not a file: ${componentFilePath}`);
+    return 1;
+  }
+  // Checked before any output too: an unreadable entry analyses to nothing, and the run would
+  // overwrite an earlier run's files with an empty graph.
+  try {
+    fs.accessSync(componentFilePath, fs.constants.R_OK);
+  } catch (error) {
+    console.error(`Error: Cannot read ${componentFilePath} (${error.code}).`);
+    return 1;
+  }
 
   const showProgress = !config.quiet && config.outputFormat !== 'graph';
   if (showProgress) console.log('Analyzing component structure...\n');
@@ -175,7 +192,7 @@ function run(args) {
 
   const cypherWritten = !config.cypher || writeCypher(allComponents, config.quiet, outputStem);
 
-  // 3: Graphviz failed, so the picture is missing. 4: a .dot or .cypher file could not be written.
+  // 3: Graphviz failed, so the picture is missing. 4: an output file could not be written.
   // 2: some file failed to parse (all output is still written). 1: a usage error or a missing input.
   if (graphResult === 'failed') return 3;
   if (graphResult === 'write-failed' || !cypherWritten) return 4;

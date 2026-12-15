@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { fixture, runCli, extractJson } = require('./helpers');
+const { graphOutputStem } = require('../src/cli');
 
 function names(data) {
   return data.components.map((c) => c.name);
@@ -94,11 +95,48 @@ test('the filename fallback sanitizes a leading hyphen and caps the stem', (t) =
   ]);
 });
 
-test('an empty input basename gets a usable output stem', (t) => {
-  const root = path.parse(process.cwd()).root;
-  const result = runCli(t, [root, '--json-only', '--cypher', '--quiet']);
+test('an empty input basename gets a usable output stem', () => {
+  assert.equal(graphOutputStem(path.parse(process.cwd()).root), 'component');
+});
+
+test('a directory as input exits 1 and writes or overwrites nothing', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cwd, 'App'));
+  const outputs = ['App.cypher', 'App.dot', 'App.svg'];
+  for (const file of outputs) fs.writeFileSync(path.join(cwd, file), 'earlier output');
+
+  const result = runCli(t, ['App', '--cypher'], cwd);
+
+  assert.equal(result.status, 1);
   assert.match(result.stderr, /Not a file/);
-  assert.deepEqual(fs.readdirSync(result.cwd), ['component.cypher']);
+  assert.equal(result.stdout, '');
+  assert.deepEqual(fs.readdirSync(cwd).sort(), ['App', ...outputs]);
+  for (const file of outputs) assert.equal(fs.readFileSync(path.join(cwd, file), 'utf8'), 'earlier output');
+});
+
+// chmod does not stop reads on Windows, and root reads any file whatever its mode.
+const unreadableSkip = process.platform === 'win32' ? 'chmod does not block reads on Windows'
+  : process.getuid?.() === 0 && 'root reads a file whatever its mode';
+
+test('an unreadable entry file exits 1 and writes or overwrites nothing', { skip: unreadableSkip }, (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'react-ast-parser-test-'));
+  t.after(() => {
+    fs.chmodSync(path.join(cwd, 'App.jsx'), 0o644);
+    fs.rmSync(cwd, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(cwd, 'App.jsx'), 'export default function App() { return <div />; }\n');
+  fs.chmodSync(path.join(cwd, 'App.jsx'), 0o000);
+  const outputs = ['App.cypher', 'App.dot', 'App.svg'];
+  for (const file of outputs) fs.writeFileSync(path.join(cwd, file), 'earlier output');
+
+  const result = runCli(t, ['App.jsx', '--graph-only', '--cypher'], cwd);
+
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Cannot read .*App\.jsx \(EACCES\)/);
+  assert.equal(result.stdout, '');
+  assert.deepEqual(fs.readdirSync(cwd).sort(), ['App.cypher', 'App.dot', 'App.jsx', 'App.svg']);
+  for (const file of outputs) assert.equal(fs.readFileSync(path.join(cwd, file), 'utf8'), 'earlier output');
 });
 
 test('without --quiet the tree and headings are still printed', (t) => {
@@ -212,6 +250,16 @@ test('--out-dir without a directory exits 1', (t) => {
   const result = runCli(t, [fixture('tree', 'App.jsx'), '--out-dir']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--out-dir needs a directory/);
+});
+
+test('--out-dir followed by another option exits 1 and writes nothing', (t) => {
+  for (const flags of [['--json-only'], ['--graph-only', '--cypher']]) {
+    const result = runCli(t, [fixture('tree', 'App.jsx'), '--out-dir', ...flags]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--out-dir needs a directory/);
+    assert.equal(result.stdout, '');
+    assert.deepEqual(fs.readdirSync(result.cwd), []);
+  }
 });
 
 test('an output file that cannot be written exits 4', (t) => {

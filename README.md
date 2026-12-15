@@ -128,8 +128,9 @@ node main.js <component-file> [options]
 | `-h`, `--help` | Show the options. |
 
 The graph flags change only the picture; the JSON and the Cypher script always contain everything.
-Exit status is 0 on success, 1 for a usage error, 2 when a file failed to parse (all output is still
-written), 3 when Graphviz failed and 4 when an output file could not be written. See
+Exit status is 0 on success, 1 for a usage error or when the input is missing, is a directory,
+or cannot be read, 2 when a file failed to parse (all output is still written), 3 when Graphviz
+failed and 4 when an output file could not be written. See
 [docs/reference.md](docs/reference.md#exit-status).
 
 ## Use it as a library
