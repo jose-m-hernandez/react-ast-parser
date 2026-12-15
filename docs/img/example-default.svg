@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Title: G Pages: 1 -->
+<svg width="482pt" height="353pt"
+ viewBox="0.00 0.00 482.00 353.49" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 349.49)">
+<title>G</title>
+<polygon fill="#fcfcfc" stroke="transparent" points="-4,4 -4,-349.49 478,-349.49 478,4 -4,4"/>
+<!-- NotesPage -->
+<g id="node1" class="node">
+<title>NotesPage</title>
+<path fill="#e0f7f7" stroke="#737373" d="M77,-201C77,-201 12,-201 12,-201 6,-201 0,-195 0,-189 0,-189 0,-177 0,-177 0,-171 6,-165 12,-165 12,-165 77,-165 77,-165 83,-165 89,-171 89,-177 89,-177 89,-189 89,-189 89,-195 83,-201 77,-201"/>
+<text text-anchor="middle" x="44.5" y="-179.3" font-family="Inter" font-size="14.00" fill="#222222">NotesPage</text>
+</g>
+<!-- Header -->
+<g id="node2" class="node">
+<title>Header</title>
+<path fill="#e0f7f7" stroke="#737373" d="M348,-260C348,-260 307,-260 307,-260 301,-260 295,-254 295,-248 295,-248 295,-236 295,-236 295,-230 301,-224 307,-224 307,-224 348,-224 348,-224 354,-224 360,-230 360,-236 360,-236 360,-248 360,-248 360,-254 354,-260 348,-260"/>
+<text text-anchor="middle" x="327.5" y="-238.3" font-family="Inter" font-size="14.00" fill="#222222">Header</text>
+</g>
+<!-- NotesPage&#45;&gt;Header -->
+<g id="edge1" class="edge">
+<title>NotesPage&#45;&gt;Header</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M77,-201.2C81.43,-204.71 85.61,-208.66 89,-213 122.56,-256.03 87.16,-296.9 132,-328 171.07,-355.11 194.99,-346.01 239,-328 268.28,-316.02 293.04,-288.99 308.67,-268.41"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="311.5,-270.46 314.59,-260.32 305.86,-266.32 311.5,-270.46"/>
+</g>
+<!-- FilterBar -->
+<g id="node3" class="node">
+<title>FilterBar</title>
+<path fill="#e0f7f7" stroke="#737373" d="M216.5,-317C216.5,-317 154.5,-317 154.5,-317 148.5,-317 142.5,-311 142.5,-305 142.5,-305 142.5,-293 142.5,-293 142.5,-287 148.5,-281 154.5,-281 154.5,-281 216.5,-281 216.5,-281 222.5,-281 228.5,-287 228.5,-293 228.5,-293 228.5,-305 228.5,-305 228.5,-311 222.5,-317 216.5,-317"/>
+<text text-anchor="start" x="157.5" y="-302.3" font-family="Inter" font-size="14.00" fill="#222222">FilterBar</text>
+<text text-anchor="start" x="150.5" y="-289.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: draft</text>
+</g>
+<!-- NotesPage&#45;&gt;FilterBar -->
+<g id="edge2" class="edge">
+<title>NotesPage&#45;&gt;FilterBar</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M74.59,-201.12C79.62,-204.79 84.63,-208.81 89,-213 111.91,-234.96 108.03,-249.21 132,-270 134,-271.73 136.11,-273.4 138.3,-275.01"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="136.8,-278.22 147.05,-280.89 140.7,-272.41 136.8,-278.22"/>
+</g>
+<!-- Sheet -->
+<g id="node4" class="node">
+<title>Sheet</title>
+<path fill="#e0f7f7" stroke="#737373" d="M201,-259C201,-259 170,-259 170,-259 164,-259 158,-253 158,-247 158,-247 158,-235 158,-235 158,-229 164,-223 170,-223 170,-223 201,-223 201,-223 207,-223 213,-229 213,-235 213,-235 213,-247 213,-247 213,-253 207,-259 201,-259"/>
+<text text-anchor="middle" x="185.5" y="-237.3" font-family="Inter" font-size="14.00" fill="#222222">Sheet</text>
+</g>
+<!-- NotesPage&#45;&gt;Sheet -->
+<g id="edge3" class="edge">
+<title>NotesPage&#45;&gt;Sheet</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M88.72,-201.03C107.9,-209.04 130.22,-218.35 148.49,-225.97"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="147.32,-229.28 157.9,-229.9 150.02,-222.82 147.32,-229.28"/>
+</g>
+<!-- SheetTrigger -->
+<g id="node5" class="node">
+<title>SheetTrigger</title>
+<path fill="#e0f7f7" stroke="#737373" d="M224,-201C224,-201 147,-201 147,-201 141,-201 135,-195 135,-189 135,-189 135,-177 135,-177 135,-171 141,-165 147,-165 147,-165 224,-165 224,-165 230,-165 236,-171 236,-177 236,-177 236,-189 236,-189 236,-195 230,-201 224,-201"/>
+<text text-anchor="middle" x="185.5" y="-179.3" font-family="Inter" font-size="14.00" fill="#222222">SheetTrigger</text>
+</g>
+<!-- NotesPage&#45;&gt;SheetTrigger -->
+<g id="edge4" class="edge">
+<title>NotesPage&#45;&gt;SheetTrigger</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M89.1,-183C100.31,-183 112.56,-183 124.44,-183"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="124.75,-186.5 134.75,-183 124.75,-179.5 124.75,-186.5"/>
+</g>
+<!-- SheetContent -->
+<g id="node6" class="node">
+<title>SheetContent</title>
+<path fill="#e0f7f7" stroke="#737373" d="M227,-143C227,-143 144,-143 144,-143 138,-143 132,-137 132,-131 132,-131 132,-119 132,-119 132,-113 138,-107 144,-107 144,-107 227,-107 227,-107 233,-107 239,-113 239,-119 239,-119 239,-131 239,-131 239,-137 233,-143 227,-143"/>
+<text text-anchor="middle" x="185.5" y="-121.3" font-family="Inter" font-size="14.00" fill="#222222">SheetContent</text>
+</g>
+<!-- NotesPage&#45;&gt;SheetContent -->
+<g id="edge5" class="edge">
+<title>NotesPage&#45;&gt;SheetContent</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M88.72,-164.97C102.32,-159.29 117.49,-152.96 131.68,-147.04"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="133.43,-150.1 141.31,-143.02 130.73,-143.64 133.43,-150.1"/>
+</g>
+<!-- NoteCard -->
+<g id="node7" class="node">
+<title>NoteCard</title>
+<path fill="#e0f7f7" stroke="#737373" d="M359,-94C359,-94 296,-94 296,-94 290,-94 284,-88 284,-82 284,-82 284,-70 284,-70 284,-64 290,-58 296,-58 296,-58 359,-58 359,-58 365,-58 371,-64 371,-70 371,-70 371,-82 371,-82 371,-88 365,-94 359,-94"/>
+<text text-anchor="start" x="295.5" y="-79.3" font-family="Inter" font-size="14.00" fill="#222222">NoteCard</text>
+<text text-anchor="start" x="292" y="-66.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: open</text>
+</g>
+<!-- NotesPage&#45;&gt;NoteCard -->
+<g id="edge6" class="edge">
+<title>NotesPage&#45;&gt;NoteCard</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M57.69,-164.69C72.55,-144.07 99.71,-111.42 132,-96 176.38,-74.81 232.83,-71.2 273.47,-72.06"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="273.6,-75.56 283.7,-72.37 273.82,-68.57 273.6,-75.56"/>
+</g>
+<!-- NotesList -->
+<g id="node8" class="node">
+<title>NotesList</title>
+<path fill="#e0f7f7" stroke="#737373" d="M217.5,-39C217.5,-39 153.5,-39 153.5,-39 147.5,-39 141.5,-33 141.5,-27 141.5,-27 141.5,-15 141.5,-15 141.5,-9 147.5,-3 153.5,-3 153.5,-3 217.5,-3 217.5,-3 223.5,-3 229.5,-9 229.5,-15 229.5,-15 229.5,-27 229.5,-27 229.5,-33 223.5,-39 217.5,-39"/>
+<text text-anchor="start" x="153.5" y="-24.3" font-family="Inter" font-size="14.00" fill="#222222">NotesList</text>
+<text text-anchor="start" x="149.5" y="-11.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: page</text>
+</g>
+<!-- NotesPage&#45;&gt;NotesList -->
+<g id="edge7" class="edge">
+<title>NotesPage&#45;&gt;NotesList</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M54.82,-165C68.98,-138.85 97.88,-89.79 132,-56 135.89,-52.15 140.27,-48.46 144.79,-45.03"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="146.92,-47.81 153.01,-39.14 142.84,-42.12 146.92,-47.81"/>
+</g>
+<!-- Badge -->
+<g id="node9" class="node">
+<title>Badge</title>
+<path fill="#e0f7f7" stroke="#737373" d="M462,-177C462,-177 428,-177 428,-177 422,-177 416,-171 416,-165 416,-165 416,-153 416,-153 416,-147 422,-141 428,-141 428,-141 462,-141 462,-141 468,-141 474,-147 474,-153 474,-153 474,-165 474,-165 474,-171 468,-177 462,-177"/>
+<text text-anchor="middle" x="445" y="-155.3" font-family="Inter" font-size="14.00" fill="#222222">Badge</text>
+</g>
+<!-- Header&#45;&gt;Badge -->
+<g id="edge8" class="edge">
+<title>Header&#45;&gt;Badge</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M353.56,-223.99C370.1,-212.11 391.96,-196.4 410.05,-183.4"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="412.51,-185.94 418.59,-177.26 408.43,-180.25 412.51,-185.94"/>
+</g>
+<!-- NoteCard&#45;&gt;Badge -->
+<g id="edge9" class="edge">
+<title>NoteCard&#45;&gt;Badge</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M353.56,-94.01C370.1,-105.89 391.96,-121.6 410.05,-134.6"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="408.43,-137.75 418.59,-140.74 412.51,-132.06 408.43,-137.75"/>
+</g>
+<!-- NotesList&#45;&gt;NoteCard -->
+<g id="edge11" class="edge">
+<title>NotesList&#45;&gt;NoteCard</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M229.65,-37.95C243.75,-43.49 259.57,-49.71 274.27,-55.48"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="273.15,-58.8 283.74,-59.2 275.71,-52.29 273.15,-58.8"/>
+</g>
+<!-- EmptyState -->
+<g id="node10" class="node">
+<title>EmptyState</title>
+<path fill="#e0f7f7" stroke="#737373" d="M361,-36C361,-36 294,-36 294,-36 288,-36 282,-30 282,-24 282,-24 282,-12 282,-12 282,-6 288,0 294,0 294,0 361,0 361,0 367,0 373,-6 373,-12 373,-12 373,-24 373,-24 373,-30 367,-36 361,-36"/>
+<text text-anchor="middle" x="327.5" y="-14.3" font-family="Inter" font-size="14.00" fill="#222222">EmptyState</text>
+</g>
+<!-- NotesList&#45;&gt;EmptyState -->
+<g id="edge10" class="edge">
+<title>NotesList&#45;&gt;EmptyState</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M229.65,-20.08C242.96,-19.79 257.81,-19.47 271.8,-19.17"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="271.88,-22.67 281.8,-18.96 271.73,-15.67 271.88,-22.67"/>
+</g>
+<!-- legend:file&#45;types -->
+<g id="node11" class="node">
+<title>legend:file&#45;types</title>
+<polygon fill="#ffffff" stroke="transparent" points="0,-223.5 0,-292.5 89,-292.5 89,-223.5 0,-223.5"/>
+<polygon fill="none" stroke="#e5e5e5" points="0.5,-269 0.5,-292 89.5,-292 89.5,-269 0.5,-269"/>
+<text text-anchor="start" x="23.5" y="-277.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Legend</text>
+<polygon fill="#e0f7f7" stroke="transparent" points="0.5,-246 0.5,-269 89.5,-269 89.5,-246 0.5,-246"/>
+<polygon fill="none" stroke="#e5e5e5" points="0.5,-246 0.5,-269 89.5,-269 89.5,-246 0.5,-246"/>
+<text text-anchor="start" x="35" y="-254.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">.jsx</text>
+<polygon fill="none" stroke="#e5e5e5" points="0.5,-223 0.5,-246 89.5,-246 89.5,-223 0.5,-223"/>
+<text text-anchor="start" x="5.5" y="-231.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Solid: renders</text>
+</g>
+</g>
+</svg>

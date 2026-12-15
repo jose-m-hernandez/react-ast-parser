@@ -195,3 +195,23 @@ test('a component exported through a wrapper such as memo() is the component it 
   assert.deepEqual(c.RowBody.exports, ['Row']);
   assert.deepEqual(c.Cell.exports, ['Cell']);
 });
+
+test('React.useState in one of several components in a file belongs to that component', (t) => {
+  const dir = createProject(t, {
+    'Panel.jsx': `
+      import * as React from 'react';
+      export function Toggle() {
+        const [on, setOn] = React.useState(false);
+        return <button>{String(on)}</button>;
+      }
+      export default function Panel() {
+        return <Toggle />;
+      }
+    `,
+  });
+  const result = runCli(t, [path.join(dir, 'Panel.jsx'), '--json-only', '--quiet']);
+  assert.equal(result.status, 0);
+  const components = byName(JSON.parse(result.stdout).components);
+  assert.deepEqual(components.Toggle.state, ['on']);
+  assert.equal(components.Panel.state, null);
+});

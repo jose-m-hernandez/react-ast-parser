@@ -1,23 +1,32 @@
 {
   "name": "react-ast-parser",
   "version": "1.0.0",
-  "description": "CLI tool for analyzing React component dependencies using Babel AST parsing and Graphviz visualization",
-  "main": "main.js",
+  "description": "Map a React codebase from one entry file: the component tree, each component's state, and its Redux reads and actions, as a Graphviz picture, JSON or a Neo4j script. Static analysis with Babel.",
+  "main": "index.js",
   "bin": {
     "react-ast-parser": "./main.js"
   },
+  "files": [
+    "index.js",
+    "main.js",
+    "src"
+  ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "docs:example": "node scripts/render-example.js"
   },
   "keywords": [
     "react",
     "ast",
-    "parser",
-    "dependency",
-    "graph",
-    "graphviz",
+    "babel",
+    "static-analysis",
     "component",
-    "redux"
+    "dependency-graph",
+    "graphviz",
+    "redux",
+    "typescript",
+    "neo4j",
+    "cli"
   ],
   "author": "José M Hernandez",
   "license": "ISC",
@@ -35,7 +44,6 @@
   "dependencies": {
     "@babel/parser": "^7.26.3",
     "@babel/traverse": "^7.26.4",
-    "@babel/types": "^7.26.3",
-    "graphviz": "^0.0.9"
+    "@babel/types": "^7.26.3"
   }
 }

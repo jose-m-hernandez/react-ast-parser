@@ -8,3 +8,7 @@ node_modules
 /*.svg
 /*.dot
 /*.cypher
+
+# Output folders used in the README quick start and in CI
+/graphs/
+/out/
