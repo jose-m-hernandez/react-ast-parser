@@ -26,6 +26,9 @@ const GRAPH_STYLE = {
 
 const fileType = filePath => path.extname(filePath).toLowerCase() || '(no extension)';
 const fileTypeTint = type => type === '.jsx' || type === '.tsx' ? GRAPH_STYLE.jsxTint : GRAPH_STYLE.sourceTint;
+// A parse error message cut to fit in a box, with an ellipsis only when something was cut.
+const ERROR_LABEL_LIMIT = 30;
+const shortError = message => message.length > ERROR_LABEL_LIMIT ? `${message.slice(0, ERROR_LABEL_LIMIT)}...` : message;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 function edgeLabel(lines) {
@@ -186,7 +189,7 @@ function generateDotContent(data, options = {}) {
         : '';
     if (component.filePath && !component.error) fileTypes.add(fileType(component.filePath));
     const detail = component.error
-      ? `Error: ${component.error.substring(0, 30)}...`
+      ? `Error: ${shortError(component.error)}`
       : stateLine(component.state) && `State: ${stateLine(component.state)}`;
     if (component.error) hasParseErrors = true;
     const detailHtml = detail
@@ -250,7 +253,7 @@ function generateDotContent(data, options = {}) {
       const file = relativeFile(module.filePath);
       const id = `module:${file}`;
       nodeIds.set(module.filePath, id);
-      const label = module.error ? `${file}\nError: ${module.error.slice(0, 30)}...` : file;
+      const label = module.error ? `${file}\nError: ${shortError(module.error)}` : file;
       const style = module.error ? errorStyle : `fillcolor="${fileTypeTint(fileType(module.filePath))}"`;
       if (module.error) hasParseErrors = true;
       dotContent += `  ${JSON.stringify(id)} [label=${JSON.stringify(label)}, ${style}];\n`;

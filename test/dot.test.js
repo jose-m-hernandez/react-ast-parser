@@ -201,3 +201,11 @@ test('a cyclic graph still produces both edges', (t) => {
     ['A->B', 'B->A']
   );
 });
+
+test('a short parse error is shown whole, without an ellipsis', () => {
+  const { generateDotContent } = require('../src/graph');
+  const { dotContent } = generateDotContent({
+    components: [{ name: 'Tiny', filePath: '/x/Tiny.jsx', id: '/x/Tiny.jsx#Tiny', error: 'Bad token (1:2)' }],
+  });
+  assert.match(dotContent, /Error: Bad token \(1:2\)<\/FONT>/);
+});
