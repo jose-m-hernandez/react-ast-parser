@@ -39,7 +39,11 @@ function parseArgs(args) {
       config.graph[graphFlags[args[i]]] = true;
     } else if (args[i] === '--help' || args[i] === '-h') {
       config.help = true;
-    } else if (!args[i].startsWith('--')) {
+    } else if (args[i].startsWith('-') && args[i] !== '-') {
+      config.error ||= `Unknown option: ${args[i]}`;
+    } else if (config.filePath) {
+      config.error ||= `Only one component file can be analyzed at a time (got ${config.filePath} and ${args[i]}).`;
+    } else {
       config.filePath = args[i];
     }
   }
@@ -107,6 +111,12 @@ function run(args) {
   if (config.help) {
     printUsage();
     return 0;
+  }
+
+  // A mistyped flag such as --grpah-only used to be ignored, so the run did something else quietly.
+  if (config.error) {
+    console.error(`Error: ${config.error} Run with --help to see the options.`);
+    return 1;
   }
 
   if (!config.filePath) {

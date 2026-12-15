@@ -173,3 +173,23 @@ test('a nonexistent path exits 1', (t) => {
   assert.match(result.stderr, /Component file not found/);
   assert.equal(result.stdout, '');
 });
+
+test('an unknown option exits 1 and writes nothing', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--grpah-only']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Unknown option: --grpah-only/);
+  assert.equal(result.stdout, '');
+  assert.deepEqual(fs.readdirSync(result.cwd), []);
+});
+
+test('a second file argument exits 1', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), fixture('tree', 'Counter.jsx'), '--json-only']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Only one component file/);
+});
+
+test('--help wins over an unknown option', (t) => {
+  const result = runCli(t, ['--nope', '--help']);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Usage: react-ast-parser/);
+});
