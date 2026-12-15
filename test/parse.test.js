@@ -384,3 +384,31 @@ test('an anonymous default-exported class in an index file is named after its di
   assert.equal(parseComponent(source, [], '/src/Widget/index.js').name, 'Widget');
   assert.equal(parseComponent(source, [], '/src/Panel.tsx').name, 'Panel');
 });
+
+test('a .ts file with angle-bracket type assertions and generic arrows parses', () => {
+  const source = [
+    'export const identity = <T,>(x: T): T => x;',
+    'export function toNumber(value: unknown) { return <number>value; }',
+  ].join('\n');
+  const result = parseComponent(source, [], 'util.ts');
+  assert.equal(result.error, undefined);
+});
+
+test('a .tsx file still parses JSX', () => {
+  const result = parseComponent('export default function Panel() { return <Card />; }', [], 'Panel.tsx');
+  assert.equal(result.error, undefined);
+  assert.deepEqual(result.children, ['Card']);
+});
+
+test('a class with a legacy decorator parses', () => {
+  const source = [
+    'function observer(c) { return c; }',
+    '@observer',
+    'export default class Store extends React.Component { state = { ready: false }; render() { return <View />; } }',
+  ].join('\n');
+  const result = parse(source);
+  assert.equal(result.error, undefined);
+  assert.equal(result.name, 'Store');
+  assert.deepEqual(result.state, ['ready']);
+  assert.deepEqual(result.children, ['View']);
+});

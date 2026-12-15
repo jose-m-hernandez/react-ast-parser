@@ -506,11 +506,20 @@ function describeComponents(ast, filePath) {
   };
 }
 
+// Babel plugins for a file. TypeScript-only files (.ts, .mts, .cts) cannot contain JSX, and with the
+// jsx plugin on, Babel reads their angle-bracket type assertions (<T>value) and generic arrows
+// (<T,>(x: T) => x) as JSX and fails. Legacy decorators (@observer class ...) parse everywhere.
+const TS_ONLY = new Set(['.ts', '.mts', '.cts']);
+function parserPlugins(filePath) {
+  const plugins = ['typescript', 'decorators-legacy'];
+  return TS_ONLY.has(nodePath.extname(filePath || '').toLowerCase()) ? plugins : ['jsx', ...plugins];
+}
+
 function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePath = '', collectImports = false, perComponent = false) {
   try {
     const ast = parser.parse(fileContent, {
       sourceType: 'module',
-      plugins: ['jsx', 'typescript'],
+      plugins: parserPlugins(filePath),
       allowImportExportEverywhere: true,
       allowReturnOutsideFunction: true,
     });
