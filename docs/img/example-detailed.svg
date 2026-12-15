@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Title: G Pages: 1 -->
+<svg width="831pt" height="813pt"
+ viewBox="0.00 0.00 830.50 813.21" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 809.21)">
+<title>G</title>
+<polygon fill="#fcfcfc" stroke="transparent" points="-4,4 -4,-809.21 826.5,-809.21 826.5,4 -4,4"/>
+<g id="clust1" class="cluster">
+<title>cluster_0</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="8,-370 8,-484 129,-484 129,-370 8,-370"/>
+<text text-anchor="middle" x="18" y="-377.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">.</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_1</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="16,-401 16,-476 121,-476 121,-401 16,-401"/>
+<text text-anchor="middle" x="35.5" y="-408.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">.jsx</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_2</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="225,-188 225,-418 790,-418 790,-188 225,-188"/>
+<text text-anchor="middle" x="280.5" y="-195.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">../components</text>
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_3</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="233,-219 233,-410 782,-410 782,-219 233,-219"/>
+<text text-anchor="middle" x="252.5" y="-226.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">.jsx</text>
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_4</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="215.5,-502 215.5,-790 354.5,-790 354.5,-502 215.5,-502"/>
+<text text-anchor="middle" x="279.5" y="-509.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">../components/ui</text>
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_5</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="223.5,-533 223.5,-782 346.5,-782 346.5,-533 223.5,-533"/>
+<text text-anchor="middle" x="243" y="-540.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">.jsx</text>
+</g>
+<g id="clust7" class="cluster">
+<title>cluster_6</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="426.5,-8 426.5,-180 814.5,-180 814.5,-8 426.5,-8"/>
+<text text-anchor="middle" x="449" y="-15.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">../lib</text>
+</g>
+<g id="clust8" class="cluster">
+<title>cluster_7</title>
+<polygon fill="#fcfcfc" stroke="#e5e5e5" points="434.5,-39 434.5,-172 806.5,-172 806.5,-39 434.5,-39"/>
+<text text-anchor="middle" x="450.5" y="-46.8" font-family="Inter" font-size="14.00" fill="#6d6d6d">.js</text>
+</g>
+<!-- NotesPage -->
+<g id="node1" class="node">
+<title>NotesPage</title>
+<path fill="#e0f7f7" stroke="#737373" d="M101,-468C101,-468 36,-468 36,-468 30,-468 24,-462 24,-456 24,-456 24,-444 24,-444 24,-438 30,-432 36,-432 36,-432 101,-432 101,-432 107,-432 113,-438 113,-444 113,-444 113,-456 113,-456 113,-462 107,-468 101,-468"/>
+<text text-anchor="middle" x="68.5" y="-446.3" font-family="Inter" font-size="14.00" fill="#222222">NotesPage</text>
+</g>
+<!-- package:react:Fragment -->
+<g id="node2" class="node">
+<title>package:react:Fragment</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M312,-494C312,-494 258,-494 258,-494 252,-494 246,-488 246,-482 246,-482 246,-470 246,-470 246,-464 252,-458 258,-458 258,-458 312,-458 312,-458 318,-458 324,-464 324,-470 324,-470 324,-482 324,-482 324,-488 318,-494 312,-494"/>
+<text text-anchor="start" x="254" y="-479.3" font-family="Inter" font-size="14.00" fill="#222222">Fragment</text>
+<text text-anchor="start" x="269" y="-466.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">react</text>
+</g>
+<!-- NotesPage&#45;&gt;package:react:Fragment -->
+<g id="edge1" class="edge">
+<title>NotesPage&#45;&gt;package:react:Fragment</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.17,-455.29C148.77,-459.61 199.01,-465.7 235.79,-470.16"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="235.44,-473.64 245.78,-471.37 236.28,-466.69 235.44,-473.64"/>
+</g>
+<!-- Header -->
+<g id="node3" class="node">
+<title>Header</title>
+<path fill="#e0f7f7" stroke="#737373" d="M536.5,-402C536.5,-402 495.5,-402 495.5,-402 489.5,-402 483.5,-396 483.5,-390 483.5,-390 483.5,-378 483.5,-378 483.5,-372 489.5,-366 495.5,-366 495.5,-366 536.5,-366 536.5,-366 542.5,-366 548.5,-372 548.5,-378 548.5,-378 548.5,-390 548.5,-390 548.5,-396 542.5,-402 536.5,-402"/>
+<text text-anchor="middle" x="516" y="-380.3" font-family="Inter" font-size="14.00" fill="#222222">Header</text>
+</g>
+<!-- NotesPage&#45;&gt;Header -->
+<g id="edge2" class="edge">
+<title>NotesPage&#45;&gt;Header</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.03,-443.55C198.89,-430.83 389.03,-402.66 473.34,-390.17"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="473.95,-393.62 483.33,-388.69 472.92,-386.7 473.95,-393.62"/>
+</g>
+<!-- FilterBar -->
+<g id="node4" class="node">
+<title>FilterBar</title>
+<path fill="#e0f7f7" stroke="#737373" d="M316,-286C316,-286 254,-286 254,-286 248,-286 242,-280 242,-274 242,-274 242,-262 242,-262 242,-256 248,-250 254,-250 254,-250 316,-250 316,-250 322,-250 328,-256 328,-262 328,-262 328,-274 328,-274 328,-280 322,-286 316,-286"/>
+<text text-anchor="start" x="257" y="-271.3" font-family="Inter" font-size="14.00" fill="#222222">FilterBar</text>
+<text text-anchor="start" x="250" y="-258.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: draft</text>
+</g>
+<!-- NotesPage&#45;&gt;FilterBar -->
+<g id="edge3" class="edge">
+<title>NotesPage&#45;&gt;FilterBar</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M73.01,-431.79C80.15,-399.9 99.49,-334.09 142.5,-300 167.66,-280.06 202.85,-272.04 231.84,-269.02"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="232.15,-272.51 241.81,-268.15 231.54,-265.53 232.15,-272.51"/>
+</g>
+<!-- Sheet -->
+<g id="node5" class="node">
+<title>Sheet</title>
+<path fill="#e0f7f7" stroke="#737373" d="M300.5,-658C300.5,-658 269.5,-658 269.5,-658 263.5,-658 257.5,-652 257.5,-646 257.5,-646 257.5,-634 257.5,-634 257.5,-628 263.5,-622 269.5,-622 269.5,-622 300.5,-622 300.5,-622 306.5,-622 312.5,-628 312.5,-634 312.5,-634 312.5,-646 312.5,-646 312.5,-652 306.5,-658 300.5,-658"/>
+<text text-anchor="middle" x="285" y="-636.3" font-family="Inter" font-size="14.00" fill="#222222">Sheet</text>
+</g>
+<!-- NotesPage&#45;&gt;Sheet -->
+<g id="edge4" class="edge">
+<title>NotesPage&#45;&gt;Sheet</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M110.97,-468.11C117.37,-471.87 123.63,-476.17 129,-481 180.62,-527.38 162.07,-566.71 215.5,-611 224.88,-618.78 236.65,-624.76 247.78,-629.22"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="246.72,-632.56 257.31,-632.75 249.15,-625.99 246.72,-632.56"/>
+</g>
+<!-- SheetTrigger -->
+<g id="node6" class="node">
+<title>SheetTrigger</title>
+<path fill="#e0f7f7" stroke="#737373" d="M323.5,-774C323.5,-774 246.5,-774 246.5,-774 240.5,-774 234.5,-768 234.5,-762 234.5,-762 234.5,-750 234.5,-750 234.5,-744 240.5,-738 246.5,-738 246.5,-738 323.5,-738 323.5,-738 329.5,-738 335.5,-744 335.5,-750 335.5,-750 335.5,-762 335.5,-762 335.5,-768 329.5,-774 323.5,-774"/>
+<text text-anchor="middle" x="285" y="-752.3" font-family="Inter" font-size="14.00" fill="#222222">SheetTrigger</text>
+</g>
+<!-- NotesPage&#45;&gt;SheetTrigger -->
+<g id="edge5" class="edge">
+<title>NotesPage&#45;&gt;SheetTrigger</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.29,-466.09C119.41,-470.09 124.98,-475 129,-481 147.39,-508.43 130.69,-598.16 142.5,-629 161.92,-679.72 172.78,-693.46 215.5,-727 218.61,-729.44 221.96,-731.71 225.44,-733.82"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="223.87,-736.96 234.32,-738.73 227.26,-730.83 223.87,-736.96"/>
+</g>
+<!-- SheetContent -->
+<g id="node7" class="node">
+<title>SheetContent</title>
+<path fill="#e0f7f7" stroke="#737373" d="M326.5,-716C326.5,-716 243.5,-716 243.5,-716 237.5,-716 231.5,-710 231.5,-704 231.5,-704 231.5,-692 231.5,-692 231.5,-686 237.5,-680 243.5,-680 243.5,-680 326.5,-680 326.5,-680 332.5,-680 338.5,-686 338.5,-692 338.5,-692 338.5,-704 338.5,-704 338.5,-710 332.5,-716 326.5,-716"/>
+<text text-anchor="middle" x="285" y="-694.3" font-family="Inter" font-size="14.00" fill="#222222">SheetContent</text>
+</g>
+<!-- NotesPage&#45;&gt;SheetContent -->
+<g id="edge6" class="edge">
+<title>NotesPage&#45;&gt;SheetContent</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.24,-466.53C119.29,-470.46 124.84,-475.24 129,-481 151.12,-511.67 128.28,-529.97 142.5,-565 163.74,-617.32 171.58,-633.51 215.5,-669 218.06,-671.07 220.79,-673.01 223.63,-674.84"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="222.02,-677.95 232.43,-679.96 225.55,-671.9 222.02,-677.95"/>
+</g>
+<!-- NoteCard -->
+<g id="node8" class="node">
+<title>NoteCard</title>
+<path fill="#e0f7f7" stroke="#737373" d="M547.5,-344C547.5,-344 484.5,-344 484.5,-344 478.5,-344 472.5,-338 472.5,-332 472.5,-332 472.5,-320 472.5,-320 472.5,-314 478.5,-308 484.5,-308 484.5,-308 547.5,-308 547.5,-308 553.5,-308 559.5,-314 559.5,-320 559.5,-320 559.5,-332 559.5,-332 559.5,-338 553.5,-344 547.5,-344"/>
+<text text-anchor="start" x="484" y="-329.3" font-family="Inter" font-size="14.00" fill="#222222">NoteCard</text>
+<text text-anchor="start" x="480.5" y="-316.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: open</text>
+</g>
+<!-- NotesPage&#45;&gt;NoteCard -->
+<g id="edge7" class="edge">
+<title>NotesPage&#45;&gt;NoteCard</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.36,-433.88C122.92,-430.51 133.02,-427.05 142.5,-424 255.13,-387.78 390.01,-354.81 462.58,-337.91"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="463.44,-341.3 472.39,-335.63 461.86,-334.48 463.44,-341.3"/>
+</g>
+<!-- NotesList -->
+<g id="node9" class="node">
+<title>NotesList</title>
+<path fill="#e0f7f7" stroke="#737373" d="M317,-344C317,-344 253,-344 253,-344 247,-344 241,-338 241,-332 241,-332 241,-320 241,-320 241,-314 247,-308 253,-308 253,-308 317,-308 317,-308 323,-308 329,-314 329,-320 329,-320 329,-332 329,-332 329,-338 323,-344 317,-344"/>
+<text text-anchor="start" x="253" y="-329.3" font-family="Inter" font-size="14.00" fill="#222222">NotesList</text>
+<text text-anchor="start" x="249" y="-316.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">State: page</text>
+</g>
+<!-- NotesPage&#45;&gt;NotesList -->
+<g id="edge8" class="edge">
+<title>NotesPage&#45;&gt;NotesList</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M82.35,-431.98C95.61,-414.61 117.78,-388.72 142.5,-373 169.35,-355.93 203.03,-344.42 230.8,-337.06"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="231.91,-340.39 240.74,-334.53 230.18,-333.6 231.91,-340.39"/>
+</g>
+<!-- package:next/link:Link -->
+<g id="node10" class="node">
+<title>package:next/link:Link</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M767.5,-645C767.5,-645 722.5,-645 722.5,-645 716.5,-645 710.5,-639 710.5,-633 710.5,-633 710.5,-621 710.5,-621 710.5,-615 716.5,-609 722.5,-609 722.5,-609 767.5,-609 767.5,-609 773.5,-609 779.5,-615 779.5,-621 779.5,-621 779.5,-633 779.5,-633 779.5,-639 773.5,-645 767.5,-645"/>
+<text text-anchor="start" x="731" y="-630.3" font-family="Inter" font-size="14.00" fill="#222222">Link</text>
+<text text-anchor="start" x="718.5" y="-617.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">next/link</text>
+</g>
+<!-- NotesPage&#45;&gt;package:next/link:Link -->
+<g id="edge9" class="edge">
+<title>NotesPage&#45;&gt;package:next/link:Link</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M113.13,-465.81C119.36,-469.85 124.99,-474.85 129,-481 154.52,-520.18 126.15,-647.19 142.5,-691 161.24,-741.22 167.48,-763.19 215.5,-787 251.73,-804.97 532.9,-816.21 600.5,-786 661.37,-758.79 707.37,-691.7 729.47,-653.94"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="732.65,-655.43 734.57,-645.01 726.57,-651.96 732.65,-655.43"/>
+</g>
+<!-- module:../lib/notes.server.js -->
+<g id="node20" class="node">
+<title>module:../lib/notes.server.js</title>
+<path fill="#f1f5de" stroke="#737373" d="M577.5,-106C577.5,-106 454.5,-106 454.5,-106 448.5,-106 442.5,-100 442.5,-94 442.5,-94 442.5,-82 442.5,-82 442.5,-76 448.5,-70 454.5,-70 454.5,-70 577.5,-70 577.5,-70 583.5,-70 589.5,-76 589.5,-82 589.5,-82 589.5,-94 589.5,-94 589.5,-100 583.5,-106 577.5,-106"/>
+<text text-anchor="middle" x="516" y="-84.3" font-family="Inter" font-size="14.00" fill="#222222">../lib/notes.server.js</text>
+</g>
+<!-- NotesPage&#45;&gt;module:../lib/notes.server.js -->
+<g id="edge23" class="edge">
+<title>NotesPage&#45;&gt;module:../lib/notes.server.js</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="5,2" d="M77.02,-431.85C89.53,-400.97 114.68,-336.01 129,-279 138.32,-241.9 117.12,-222.62 142.5,-194 215.27,-111.95 346.54,-91.42 432.22,-87.33"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="432.58,-90.82 442.43,-86.91 432.3,-83.83 432.58,-90.82"/>
+<polygon fill="#ffffff" stroke="transparent" points="261.5,-136 261.5,-153 308.5,-153 308.5,-136 261.5,-136"/>
+<text text-anchor="start" x="264" y="-140.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">imports</text>
+</g>
+<!-- Header&#45;&gt;package:next/link:Link -->
+<g id="edge10" class="edge">
+<title>Header&#45;&gt;package:next/link:Link</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M534.06,-402.26C574.09,-445.12 674.12,-552.2 720.14,-601.46"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="717.67,-603.94 727.05,-608.86 722.78,-599.16 717.67,-603.94"/>
+</g>
+<!-- Badge -->
+<g id="node11" class="node">
+<title>Badge</title>
+<path fill="#e0f7f7" stroke="#737373" d="M762,-377C762,-377 728,-377 728,-377 722,-377 716,-371 716,-365 716,-365 716,-353 716,-353 716,-347 722,-341 728,-341 728,-341 762,-341 762,-341 768,-341 774,-347 774,-353 774,-353 774,-365 774,-365 774,-371 768,-377 762,-377"/>
+<text text-anchor="middle" x="745" y="-355.3" font-family="Inter" font-size="14.00" fill="#222222">Badge</text>
+</g>
+<!-- Header&#45;&gt;Badge -->
+<g id="edge11" class="edge">
+<title>Header&#45;&gt;Badge</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M548.56,-380.52C589.73,-375.99 661.68,-368.07 705.86,-363.2"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="706.36,-366.67 715.92,-362.09 705.59,-359.71 706.36,-366.67"/>
+</g>
+<!-- Redux Store -->
+<g id="node18" class="node">
+<title>Redux Store</title>
+<path fill="#f1eaff" stroke="#737373" d="M105,-268C105,-268 32,-268 32,-268 26,-268 20,-262 20,-256 20,-256 20,-244 20,-244 20,-238 26,-232 32,-232 32,-232 105,-232 105,-232 111,-232 117,-238 117,-244 117,-244 117,-256 117,-256 117,-262 111,-268 105,-268"/>
+<text text-anchor="middle" x="68.5" y="-246.3" font-family="Inter" font-size="14.00" fill="#222222">Redux Store</text>
+</g>
+<!-- FilterBar&#45;&gt;Redux Store -->
+<g id="edge20" class="edge">
+<title>FilterBar&#45;&gt;Redux Store</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="1,5" d="M241.82,-256.24C230.75,-253.66 218.75,-251.31 207.5,-250 181.37,-246.97 152.26,-246.54 127.54,-247.03"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="127.14,-243.54 117.24,-247.3 127.32,-250.54 127.14,-243.54"/>
+<polygon fill="#ffffff" stroke="transparent" points="150.5,-250 150.5,-267 199.5,-267 199.5,-250 150.5,-250"/>
+<text text-anchor="start" x="153" y="-254.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">setFilter</text>
+</g>
+<!-- module:../lib/notesSlice.js -->
+<g id="node19" class="node">
+<title>module:../lib/notesSlice.js</title>
+<path fill="#f1f5de" stroke="#737373" d="M571.5,-164C571.5,-164 460.5,-164 460.5,-164 454.5,-164 448.5,-158 448.5,-152 448.5,-152 448.5,-140 448.5,-140 448.5,-134 454.5,-128 460.5,-128 460.5,-128 571.5,-128 571.5,-128 577.5,-128 583.5,-134 583.5,-140 583.5,-140 583.5,-152 583.5,-152 583.5,-158 577.5,-164 571.5,-164"/>
+<text text-anchor="middle" x="516" y="-142.3" font-family="Inter" font-size="14.00" fill="#222222">../lib/notesSlice.js</text>
+</g>
+<!-- FilterBar&#45;&gt;module:../lib/notesSlice.js -->
+<g id="edge22" class="edge">
+<title>FilterBar&#45;&gt;module:../lib/notesSlice.js</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="5,2" d="M319.79,-250C360.21,-228.46 427.94,-192.38 472.04,-168.89"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="473.89,-171.87 481.07,-164.08 470.6,-165.69 473.89,-171.87"/>
+<polygon fill="#ffffff" stroke="transparent" points="362.5,-225 362.5,-242 409.5,-242 409.5,-225 362.5,-225"/>
+<text text-anchor="start" x="365" y="-229.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">imports</text>
+</g>
+<!-- package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Portal -->
+<g id="node12" class="node">
+<title>package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Portal</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M581.5,-775C581.5,-775 450.5,-775 450.5,-775 444.5,-775 438.5,-769 438.5,-763 438.5,-763 438.5,-751 438.5,-751 438.5,-745 444.5,-739 450.5,-739 450.5,-739 581.5,-739 581.5,-739 587.5,-739 593.5,-745 593.5,-751 593.5,-751 593.5,-763 593.5,-763 593.5,-769 587.5,-775 581.5,-775"/>
+<text text-anchor="start" x="446.5" y="-760.3" font-family="Inter" font-size="14.00" fill="#222222">SheetPrimitive.Portal</text>
+<text text-anchor="start" x="446.5" y="-747.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">@radix&#45;ui/react&#45;dialog</text>
+</g>
+<!-- SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Portal -->
+<g id="edge12" class="edge">
+<title>SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Portal</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M338.54,-711.54C367.14,-718.9 403.12,-728.18 435.12,-736.42"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="434.35,-739.84 444.91,-738.94 436.1,-733.06 434.35,-739.84"/>
+</g>
+<!-- package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Overlay -->
+<g id="node13" class="node">
+<title>package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Overlay</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M587.5,-717C587.5,-717 444.5,-717 444.5,-717 438.5,-717 432.5,-711 432.5,-705 432.5,-705 432.5,-693 432.5,-693 432.5,-687 438.5,-681 444.5,-681 444.5,-681 587.5,-681 587.5,-681 593.5,-681 599.5,-687 599.5,-693 599.5,-693 599.5,-705 599.5,-705 599.5,-711 593.5,-717 587.5,-717"/>
+<text text-anchor="start" x="440.5" y="-702.3" font-family="Inter" font-size="14.00" fill="#222222">SheetPrimitive.Overlay</text>
+<text text-anchor="start" x="446.5" y="-689.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">@radix&#45;ui/react&#45;dialog</text>
+</g>
+<!-- SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Overlay -->
+<g id="edge13" class="edge">
+<title>SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Overlay</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M338.54,-698.23C363.23,-698.34 393.44,-698.47 421.82,-698.59"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="422.17,-702.09 432.19,-698.64 422.2,-695.09 422.17,-702.09"/>
+</g>
+<!-- package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Content -->
+<g id="node14" class="node">
+<title>package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Content</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M588.5,-659C588.5,-659 443.5,-659 443.5,-659 437.5,-659 431.5,-653 431.5,-647 431.5,-647 431.5,-635 431.5,-635 431.5,-629 437.5,-623 443.5,-623 443.5,-623 588.5,-623 588.5,-623 594.5,-623 600.5,-629 600.5,-635 600.5,-635 600.5,-647 600.5,-647 600.5,-653 594.5,-659 588.5,-659"/>
+<text text-anchor="start" x="439.5" y="-644.3" font-family="Inter" font-size="14.00" fill="#222222">SheetPrimitive.Content</text>
+<text text-anchor="start" x="446.5" y="-631.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">@radix&#45;ui/react&#45;dialog</text>
+</g>
+<!-- SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Content -->
+<g id="edge14" class="edge">
+<title>SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Content</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M338.54,-684.92C366.3,-678.01 401.02,-669.37 432.3,-661.59"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="433.46,-664.9 442.32,-659.09 431.77,-658.11 433.46,-664.9"/>
+</g>
+<!-- package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Close -->
+<g id="node15" class="node">
+<title>package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Close</title>
+<path fill="#f2f2f2" stroke="#e5e5e5" d="M581.5,-601C581.5,-601 450.5,-601 450.5,-601 444.5,-601 438.5,-595 438.5,-589 438.5,-589 438.5,-577 438.5,-577 438.5,-571 444.5,-565 450.5,-565 450.5,-565 581.5,-565 581.5,-565 587.5,-565 593.5,-571 593.5,-577 593.5,-577 593.5,-589 593.5,-589 593.5,-595 587.5,-601 581.5,-601"/>
+<text text-anchor="start" x="446.5" y="-586.3" font-family="Inter" font-size="14.00" fill="#222222">SheetPrimitive.Close</text>
+<text text-anchor="start" x="446.5" y="-573.1" font-family="Inter" font-size="13.00" fill="#6d6d6d">@radix&#45;ui/react&#45;dialog</text>
+</g>
+<!-- SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Close -->
+<g id="edge15" class="edge">
+<title>SheetContent&#45;&gt;package:@radix&#45;ui/react&#45;dialog:SheetPrimitive.Close</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M334.15,-679.93C341.17,-676.64 348.15,-672.98 354.5,-669 358.5,-666.49 358.86,-665.01 362.5,-662 390.32,-639 394.65,-628.99 426.5,-612 431.11,-609.54 435.96,-607.24 440.93,-605.1"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="442.63,-608.19 450.57,-601.18 439.99,-601.7 442.63,-608.19"/>
+</g>
+<!-- NoteCard&#45;&gt;Badge -->
+<g id="edge16" class="edge">
+<title>NoteCard&#45;&gt;Badge</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M559.7,-332.21C601.76,-338.32 665.41,-347.58 705.83,-353.45"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="705.43,-356.93 715.83,-354.9 706.44,-350 705.43,-356.93"/>
+</g>
+<!-- NotesList&#45;&gt;NoteCard -->
+<g id="edge18" class="edge">
+<title>NotesList&#45;&gt;NoteCard</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M329.07,-326C366.74,-326 421.57,-326 461.93,-326"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="462.12,-329.5 472.12,-326 462.12,-322.5 462.12,-329.5"/>
+</g>
+<!-- EmptyState -->
+<g id="node17" class="node">
+<title>EmptyState</title>
+<path fill="#e0f7f7" stroke="#737373" d="M549.5,-286C549.5,-286 482.5,-286 482.5,-286 476.5,-286 470.5,-280 470.5,-274 470.5,-274 470.5,-262 470.5,-262 470.5,-256 476.5,-250 482.5,-250 482.5,-250 549.5,-250 549.5,-250 555.5,-250 561.5,-256 561.5,-262 561.5,-262 561.5,-274 561.5,-274 561.5,-280 555.5,-286 549.5,-286"/>
+<text text-anchor="middle" x="516" y="-264.3" font-family="Inter" font-size="14.00" fill="#222222">EmptyState</text>
+</g>
+<!-- NotesList&#45;&gt;EmptyState -->
+<g id="edge17" class="edge">
+<title>NotesList&#45;&gt;EmptyState</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" d="M329.07,-315.09C366.22,-305.68 420.06,-292.04 460.26,-281.86"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="461.33,-285.2 470.16,-279.36 459.61,-278.42 461.33,-285.2"/>
+</g>
+<!-- SheetFooter -->
+<g id="node16" class="node">
+<title>SheetFooter</title>
+<path fill="#e0f7f7" stroke="#737373" d="M321.5,-600C321.5,-600 248.5,-600 248.5,-600 242.5,-600 236.5,-594 236.5,-588 236.5,-588 236.5,-576 236.5,-576 236.5,-570 242.5,-564 248.5,-564 248.5,-564 321.5,-564 321.5,-564 327.5,-564 333.5,-570 333.5,-576 333.5,-576 333.5,-588 333.5,-588 333.5,-594 327.5,-600 321.5,-600"/>
+<text text-anchor="middle" x="285" y="-578.3" font-family="Inter" font-size="14.00" fill="#222222">SheetFooter</text>
+</g>
+<!-- Redux Store&#45;&gt;FilterBar -->
+<g id="edge19" class="edge">
+<title>Redux Store&#45;&gt;FilterBar</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="1,5" d="M92.31,-231.81C106,-222.07 124.25,-211.07 142.5,-206 170.33,-198.26 180.27,-196.35 207.5,-206 228.17,-213.32 247.33,-228.87 261.3,-242.56"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="259.01,-245.22 268.51,-249.91 264.01,-240.32 259.01,-245.22"/>
+<polygon fill="#ffffff" stroke="transparent" points="142.5,-206 142.5,-223 207.5,-223 207.5,-206 142.5,-206"/>
+<text text-anchor="start" x="145" y="-210.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">notes.filter</text>
+</g>
+<!-- Redux Store&#45;&gt;NotesList -->
+<g id="edge21" class="edge">
+<title>Redux Store&#45;&gt;NotesList</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="1,5" d="M117.1,-266.87C150.95,-278.86 196.42,-294.97 231.34,-307.34"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="230.3,-310.69 240.9,-310.73 232.64,-304.09 230.3,-310.69"/>
+<polygon fill="#ffffff" stroke="transparent" points="142.5,-297 142.5,-314 207.5,-314 207.5,-297 142.5,-297"/>
+<text text-anchor="start" x="145" y="-301.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">notes.filter</text>
+</g>
+<!-- module:../lib/format.js -->
+<g id="node21" class="node">
+<title>module:../lib/format.js</title>
+<path fill="#f1f5de" stroke="#737373" d="M786.5,-110C786.5,-110 703.5,-110 703.5,-110 697.5,-110 691.5,-104 691.5,-98 691.5,-98 691.5,-86 691.5,-86 691.5,-80 697.5,-74 703.5,-74 703.5,-74 786.5,-74 786.5,-74 792.5,-74 798.5,-80 798.5,-86 798.5,-86 798.5,-98 798.5,-98 798.5,-104 792.5,-110 786.5,-110"/>
+<text text-anchor="middle" x="745" y="-88.3" font-family="Inter" font-size="14.00" fill="#222222">../lib/format.js</text>
+</g>
+<!-- module:../lib/notes.server.js&#45;&gt;module:../lib/format.js -->
+<g id="edge24" class="edge">
+<title>module:../lib/notes.server.js&#45;&gt;module:../lib/format.js</title>
+<path fill="none" stroke="#737373" stroke-width="1.5" stroke-dasharray="5,2" d="M589.76,-89.28C619.21,-89.8 652.88,-90.39 681.24,-90.89"/>
+<polygon fill="#737373" stroke="#737373" stroke-width="1.5" points="681.36,-94.4 691.42,-91.07 681.49,-87.4 681.36,-94.4"/>
+<polygon fill="#ffffff" stroke="transparent" points="622.5,-90 622.5,-107 669.5,-107 669.5,-90 622.5,-90"/>
+<text text-anchor="start" x="625" y="-94.9" font-family="Inter" font-size="12.00" fill="#6d6d6d">imports</text>
+</g>
+<!-- legend:file&#45;types -->
+<g id="node22" class="node">
+<title>legend:file&#45;types</title>
+<polygon fill="#ffffff" stroke="transparent" points="16.5,-492 16.5,-676 120.5,-676 120.5,-492 16.5,-492"/>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-653 16.5,-676 120.5,-676 120.5,-653 16.5,-653"/>
+<text text-anchor="start" x="47" y="-661.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Legend</text>
+<polygon fill="#f1f5de" stroke="transparent" points="16.5,-630 16.5,-653 120.5,-653 120.5,-630 16.5,-630"/>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-630 16.5,-653 120.5,-653 120.5,-630 16.5,-630"/>
+<text text-anchor="start" x="62" y="-638.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">.js</text>
+<polygon fill="#e0f7f7" stroke="transparent" points="16.5,-607 16.5,-630 120.5,-630 120.5,-607 16.5,-607"/>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-607 16.5,-630 120.5,-630 120.5,-607 16.5,-607"/>
+<text text-anchor="start" x="58.5" y="-615.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">.jsx</text>
+<polygon fill="#f1eaff" stroke="transparent" points="16.5,-584 16.5,-607 120.5,-607 120.5,-584 16.5,-584"/>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-584 16.5,-607 120.5,-607 120.5,-584 16.5,-584"/>
+<text text-anchor="start" x="33.5" y="-592.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Redux Store</text>
+<polygon fill="#f2f2f2" stroke="transparent" points="16.5,-561 16.5,-584 120.5,-584 120.5,-561 16.5,-561"/>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-561 16.5,-584 120.5,-584 120.5,-561 16.5,-561"/>
+<text text-anchor="start" x="22" y="-569.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">From a package</text>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-538 16.5,-561 120.5,-561 120.5,-538 16.5,-538"/>
+<text text-anchor="start" x="21.5" y="-546.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Solid: renders</text>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-515 16.5,-538 120.5,-538 120.5,-515 16.5,-515"/>
+<text text-anchor="start" x="21.5" y="-523.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Dashed: imports</text>
+<polygon fill="none" stroke="#e5e5e5" points="16.5,-492 16.5,-515 120.5,-515 120.5,-492 16.5,-492"/>
+<text text-anchor="start" x="21.5" y="-500.4" font-family="Inter" font-size="12.00" fill="#6d6d6d">Dotted: Redux</text>
+</g>
+</g>
+</svg>

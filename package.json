@@ -12,7 +12,8 @@
     "src"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "docs:example": "node scripts/render-example.js"
   },
   "keywords": [
     "react",
