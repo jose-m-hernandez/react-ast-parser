@@ -164,7 +164,7 @@ test('no file argument exits 1 with usage', (t) => {
   const result = runCli(t, ['--json-only']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /No component file path provided/);
-  assert.match(result.stdout, /Usage: node main\.js/);
+  assert.match(result.stdout, /Usage: react-ast-parser/);
 });
 
 test('a nonexistent path exits 1', (t) => {

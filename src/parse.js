@@ -1,3 +1,8 @@
+'use strict';
+
+// Babel AST walk for one file: the components it defines and, per component, its state, Redux
+// store reads and actions, JSX children and the props passed to them.
+
 const parser = require('@babel/parser');
 const traverse = require('@babel/traverse').default;
 const nodePath = require('path');
@@ -719,8 +724,7 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
       ...(perComponent && { definitions: describeComponents(ast, filePath) }),
     };
   } catch (error) {
-    console.error(`Error parsing file ${filePath}: ${error.message}`);
-    // Return a minimal component data structure so analysis can continue
+    // A minimal record so analysis can continue; the caller reports the error.
     return {
       name: 'ParseError',
       state: null,
@@ -735,4 +739,14 @@ function parseComponentForStateAndRedux(fileContent, componentHierarchy, filePat
   }
 }
 
+/**
+ * Parse one file's source. Returns the whole-file record (name, state, reduxProps, actions, children,
+ * props, importMap, filePath, and error when Babel could not parse it). With collectImports it adds
+ * importSources and hasJsx; with perComponent it adds definitions, one record per component.
+ */
+function parseFile(fileContent, filePath = '', { collectImports = false, perComponent = false } = {}) {
+  return parseComponentForStateAndRedux(fileContent, [], filePath, collectImports, perComponent);
+}
+
 module.exports = parseComponentForStateAndRedux;
+module.exports.parseFile = parseFile;

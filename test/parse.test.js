@@ -8,7 +8,7 @@ function parse(source) {
   return parseComponent(source, [], 'Fixture.jsx');
 }
 
-// Parse failures are reported through console.error; keep the test output clean.
+// The parser writes nothing to the console; these tests check that it stays silent.
 function parseQuietly(t, source) {
   const errors = t.mock.method(console, 'error', () => {});
   const result = parse(source);
@@ -368,7 +368,8 @@ test('a file that fails to parse returns a ParseError record', (t) => {
       error: undefined,
     }
   );
-  assert.equal(errors.mock.callCount(), 1);
+  // The parser only returns the error; the analysis reports it, so a library caller sees no output.
+  assert.equal(errors.mock.callCount(), 0);
 });
 
 test('an anonymous default-exported class is named after the file basename', (t) => {

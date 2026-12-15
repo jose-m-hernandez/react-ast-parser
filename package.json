@@ -2,10 +2,15 @@
   "name": "react-ast-parser",
   "version": "1.0.0",
   "description": "CLI tool for analyzing React component dependencies using Babel AST parsing and Graphviz visualization",
-  "main": "main.js",
+  "main": "index.js",
   "bin": {
     "react-ast-parser": "./main.js"
   },
+  "files": [
+    "index.js",
+    "main.js",
+    "src"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js"
   },
