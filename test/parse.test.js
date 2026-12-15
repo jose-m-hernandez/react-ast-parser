@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const parseComponent = require('../parseReactComponents');
+const parseComponent = require('../src/parse');
 
 function parse(source) {
   return parseComponent(source, [], 'Fixture.jsx');

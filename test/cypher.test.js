@@ -1,6 +1,6 @@
 'use strict';
 
-// Tests for the Cypher export (--cypher, generateCypher.js).
+// Tests for the Cypher export (--cypher, src/cypher.js).
 //
 // To regenerate the golden after an intentional change:
 //   UPDATE_GOLDEN=1 npm test
@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, runCli } = require('./helpers');
-const { generateCypher, escapeCypher } = require('../generateCypher');
+const { generateCypher, escapeCypher } = require('../src/cypher');
 
 const GOLDEN = fixture('tree.expected.cypher');
 

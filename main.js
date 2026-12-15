@@ -2,9 +2,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const parseComponentForStateAndRedux = require('./parseReactComponents');
-const generateGraph = require('./generateGraph');
-const { writeCypher } = require('./generateCypher');
+const parseComponentForStateAndRedux = require('./src/parse');
+const generateGraph = require('./src/graph');
+const { writeCypher } = require('./src/cypher');
 
 function logTree(componentData, depth = 0) {
   const prefix = '  '.repeat(depth);
