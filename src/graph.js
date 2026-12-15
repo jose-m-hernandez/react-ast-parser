@@ -1,3 +1,4 @@
+const { randomUUID } = require('crypto');
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -287,8 +288,8 @@ function generateDotContent(data, options = {}) {
 
 /**
  * Write DOT and SVG files with the given output stem. Returns true when the SVG was written,
- * 'failed' when Graphviz ran and failed, 'write-failed' when the DOT file could not be written,
- * and false otherwise (no data, or no Graphviz).
+ * 'failed' when Graphviz ran and failed, 'write-failed' for output or cleanup errors,
+ * and false otherwise (no data or no Graphviz).
  */
 function generateGraph(data, quiet = false, outputStem = 'graph', options = {}) {
   if (!data || !data.components) {
@@ -318,17 +319,46 @@ function generateGraph(data, quiet = false, outputStem = 'graph', options = {}) 
     return false;
   }
 
-  // Generate SVG from DOT. A failure (often on a large graph) leaves no picture or a partial one,
-  // so any partial SVG is removed and the caller exits non-zero.
-  const run = spawnSync('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(svgFile)], { encoding: 'utf8' });
-  if (run.error || run.status !== 0) {
-    const reason = run.error ? run.error.message
-      : run.signal ? `killed by ${run.signal}` : `exit code ${run.status}`;
-    const detail = (run.stderr || '').trim().split('\n').slice(0, 5).join('\n');
-    fs.rmSync(svgFile, { force: true });
-    console.error(`✗ Graphviz failed (${reason})${detail ? `:\n${detail}` : ''}`);
-    console.error(`✗ The picture is incomplete: no ${svgFile} was written. ${dotFile} is complete.`);
-    return 'failed';
+  // Keep the previous picture intact until a same-directory rename can publish the new one.
+  const tempFile = path.join(path.dirname(svgFile), `.react-ast-parser-${randomUUID()}.svg`);
+  let result;
+  try {
+    if (fs.statSync(svgFile, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error('it is a directory');
+    }
+    const run = spawnSync('dot', ['-Tsvg', path.resolve(dotFile), '-o', path.resolve(tempFile)], { encoding: 'utf8' });
+    if (!run.error && run.status === 0) {
+      // An existing destination decides whether the new picture replaces it: a link is left alone,
+      // a read-only file is left alone, and a writable file keeps its permission bits.
+      const existing = fs.lstatSync(svgFile, { throwIfNoEntry: false });
+      if (existing?.isSymbolicLink()) {
+        throw new Error(`${svgFile} is a symbolic link; it was not replaced`);
+      }
+      if (existing) {
+        fs.accessSync(svgFile, fs.constants.W_OK);
+        fs.chmodSync(tempFile, existing.mode & 0o777);
+      }
+      fs.renameSync(tempFile, svgFile);
+    } else {
+      const reason = run.error ? run.error.message
+        : run.signal ? `killed by ${run.signal}` : `exit code ${run.status}`;
+      const detail = (run.stderr || '').trim().split('\n').slice(0, 5).join('\n');
+      console.error(`✗ Graphviz failed (${reason})${detail ? `:\n${detail}` : ''}`);
+      result = 'failed';
+      console.error(`✗ The picture is incomplete: no ${svgFile} was written. ${dotFile} is complete.`);
+    }
+  } catch (error) {
+    console.error(`✗ Failed to write ${svgFile}: ${error.message}`);
+    result = 'write-failed';
+  }
+  if (result) {
+    try {
+      fs.rmSync(tempFile, { force: true });
+    } catch (error) {
+      console.error(`✗ Failed to write ${svgFile}: Could not remove temporary SVG ${tempFile}: ${error.message}`);
+      return 'write-failed';
+    }
+    return result;
   }
   if (!quiet) {
     console.log(`✓ Generated ${svgFile}`);
