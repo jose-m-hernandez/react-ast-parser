@@ -2,9 +2,9 @@
 
 A CLI that maps React component dependencies from the Babel AST and draws them as Graphviz graphs. It is for someone reading an unfamiliar React codebase who wants the component tree and the Redux wiring in one picture.
 
-![Example graph of a small notes app: a page component rendering nine components, left to right](docs/example.svg)
+![Graph of a small made-up notes app: a page renders its components left to right, with a Redux read, two module imports and package components](docs/example.svg)
 
-*Default output for the small made-up notes app in [`docs/example`](docs/example): `node main.js docs/example/app/page.jsx`. Each box is one component, each arrow a render. `notes.jsx` defines three components and shows as three boxes. Package components such as `Fragment` and `SheetPrimitive.Root` are hidden; `--props`, `--imports`, `--packages` and `--redux` add detail back.*
+*Output for the small made-up notes app in [`docs/example`](docs/example): `node main.js docs/example/app/page.jsx --redux --imports --packages`, laid out taller with Graphviz. Each box is one component and each solid arrow a render; dashed arrows are imports and the dotted arrow a Redux read. `notes.jsx` defines three components and shows as three boxes. Without the flags the default picture keeps only your components and renders.*
 
 ## What it does
 
