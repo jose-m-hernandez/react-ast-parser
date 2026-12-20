@@ -29,12 +29,18 @@ for (const [file, options] of [
   ['example-default.svg', {}],
   ['example-detailed.svg', { redux: true, imports: true, packages: true }],
 ]) {
-  test(`docs/img/${file} shows every box the current code draws (else run npm run docs:example)`, () => {
+  test(`docs/img/${file} shows every box and arrow the current code draws (else run npm run docs:example)`, () => {
     const svg = fs.readFileSync(path.join(ROOT, 'docs', 'img', file), 'utf8');
     const titles = new Set([...svg.matchAll(/<title>([^<]*)<\/title>/g)].map(m => m[1].replaceAll('&#45;', '-').replaceAll('&gt;', '>')));
-    const nodes = [...generateDot(data, options).matchAll(/^ {2}"([^"]+)" \[/gm)].map(m => m[1])
+    const dot = generateDot(data, options);
+    const nodes = [...dot.matchAll(/^ {2}"([^"]+)" \[/gm)].map(m => m[1])
       .filter(id => !id.startsWith('legend:'));
     assert.ok(nodes.length > 5);
     for (const id of nodes) assert.ok(titles.has(id), `${id} is missing from docs/img/${file}`);
+    // Edges are compared both ways: an arrow the picture lacks, or one it keeps after the code drops it.
+    const freshEdges = [...dot.matchAll(/^ {2}"([^"]+)" -> "([^"]+)"/gm)].map(m => `${m[1]}->${m[2]}`).sort();
+    const shownEdges = [...titles].filter(t => t.includes('->')).sort();
+    assert.ok(freshEdges.length > 0);
+    assert.deepEqual(shownEdges, freshEdges, `edges in docs/img/${file} differ from the current code (else run npm run docs:example)`);
   });
 }

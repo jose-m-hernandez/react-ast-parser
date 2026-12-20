@@ -173,13 +173,16 @@ function jsxPropNames(openingElement) {
     .filter(Boolean);
 }
 
-// The name a call is recognised by: connect(...), useState(...), or a hook read through a namespace
-// such as React.useState(...) or ReactRedux.useSelector(...).
-const NAMESPACED_HOOKS = new Set(['useState', 'useReducer', 'useSelector']);
+// The name a call is recognised by: connect(...), useState(...), or a hook read through a namespace.
+// State hooks count only bare or as React.useState(...) / React.useReducer(...), so cache.useState()
+// is not React state; useSelector is read through any namespace, such as ReactRedux.useSelector(...).
+const REACT_STATE_HOOKS = new Set(['useState', 'useReducer']);
 function calleeName(callee) {
   if (callee.type === 'Identifier') return callee.name;
-  if (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' &&
-    NAMESPACED_HOOKS.has(callee.property.name)) return callee.property.name;
+  if (callee.type !== 'MemberExpression' || callee.computed || callee.object.type !== 'Identifier') return undefined;
+  const hook = callee.property.name;
+  if (hook === 'useSelector') return hook;
+  if (REACT_STATE_HOOKS.has(hook) && callee.object.name === 'React') return hook;
   return undefined;
 }
 

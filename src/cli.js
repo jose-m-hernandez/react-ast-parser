@@ -104,14 +104,14 @@ Examples:
 `);
 }
 
-// The CLI's logger: the tree and progress lines on stdout unless --quiet, warnings and errors on
-// stderr always, debug lines only with --debug.
+// The CLI's logger: the tree and progress lines on stdout unless --quiet or --json-only, warnings,
+// errors and debug lines on stderr (debug lines only with --debug). Stdout is left to the JSON.
 function consoleLogger({ quiet }) {
   return {
     info: quiet ? () => {} : text => console.log(text),
     warn: text => console.warn(text),
     error: text => console.error(text),
-    debug: text => console.debug(text),
+    debug: text => console.error(text),
   };
 }
 
@@ -155,10 +155,11 @@ function run(args) {
     return 1;
   }
 
-  const showProgress = !config.quiet && config.outputFormat !== 'graph';
+  // --json-only prints only the JSON on stdout, so it has no headings and no tree.
+  const showProgress = !config.quiet && config.outputFormat === 'both';
   if (showProgress) console.log('Analyzing component structure...\n');
 
-  const logger = consoleLogger({ quiet: config.quiet });
+  const logger = consoleLogger({ quiet: config.quiet || config.outputFormat === 'json' });
   const allComponents = analyze(componentFilePath, {
     componentsOnly: config.componentsOnly,
     debug: config.debug,
@@ -168,7 +169,7 @@ function run(args) {
   if (showProgress) console.log('\n' + '='.repeat(50));
 
   if (config.outputFormat === 'json' || config.outputFormat === 'both') {
-    if (!config.quiet) console.log('\nComponent Data (JSON):');
+    if (config.outputFormat === 'both' && !config.quiet) console.log('\nComponent Data (JSON):');
     console.log(JSON.stringify(allComponents, null, 2));
   }
 

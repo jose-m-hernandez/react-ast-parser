@@ -28,8 +28,9 @@ same directory.
 
 ## JSON
 
-The JSON goes to stdout. With `--quiet` (or `--json-only --quiet`) stdout is exactly one JSON
-document, ready for `jq`:
+The JSON goes to stdout. With `--json-only`, or with `--quiet`, stdout is exactly one JSON document,
+ready for `jq`; the progress lines and the `--debug` lines go to stderr. Without either flag, stdout
+also has the component tree and the graph messages:
 
 ```bash
 node main.js docs/example/app/page.jsx --json-only --quiet | jq '.components[] | {name, state, reduxProps, actions}'
