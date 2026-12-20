@@ -120,11 +120,11 @@ node main.js <component-file> [options]
 | `--props` | Show the props passed to each child on the render arrows. |
 | `--out-dir <dir>` | Write the `.dot`, `.svg` and `.cypher` files there instead of the current directory. |
 | `--cypher` | Also write a Cypher script for Neo4j. |
-| `--json-only` | Print only the JSON; draw no graph. |
+| `--json-only` | Print only the JSON on stdout; draw no graph. Progress and `--debug` lines go to stderr. |
 | `--graph-only` | Draw only the graph; print no JSON. |
 | `--components-only` | Follow only imports used as JSX children (the original, narrower walk). |
 | `--quiet` | Print nothing but the JSON (warnings still go to stderr). |
-| `--debug` | Show how each import resolves. |
+| `--debug` | Show how each import resolves, on stderr. |
 | `-h`, `--help` | Show the options. |
 
 The graph flags change only the picture; the JSON and the Cypher script always contain everything.

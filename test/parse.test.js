@@ -429,3 +429,16 @@ test('hooks called through a namespace, such as React.useState, are recorded', (
   assert.deepEqual(result.state, ['time', 'mode']);
   assert.deepEqual(result.reduxProps, ['settings.zone']);
 });
+
+test('a useState called on an object other than React is not recorded as state', () => {
+  const source = [
+    "import * as React from 'react';",
+    'export default function Panel() {',
+    '  const [x] = cache.useState();',
+    '  const [time, setTime] = React.useState(0);',
+    '  return <Face time={time} />;',
+    '}',
+  ].join('\n');
+  const result = parse(source);
+  assert.deepEqual(result.state, ['time']);
+});

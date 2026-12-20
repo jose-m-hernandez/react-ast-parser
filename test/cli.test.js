@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { fixture, runCli, extractJson } = require('./helpers');
+const { fixture, runCli } = require('./helpers');
 const { graphOutputStem } = require('../src/cli');
 
 function names(data) {
@@ -32,6 +32,19 @@ test('--json-only --quiet prints exactly the JSON document on stdout', (t) => {
   assert.equal(result.status, 0);
   assert.ok(result.stdout.startsWith('{\n'));
   assert.equal(JSON.parse(result.stdout).components.length, 4);
+});
+
+test('--json-only without --quiet prints exactly the JSON document on stdout', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--json-only']);
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).components.length, 4);
+});
+
+test('--quiet --debug keeps stdout to the JSON document and sends the debug lines to stderr', (t) => {
+  const result = runCli(t, [fixture('tree', 'App.jsx'), '--quiet', '--debug']);
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).components.length, 4);
+  assert.match(result.stderr, /\[DEBUG\]/);
 });
 
 test('--quiet alone prints exactly the JSON document on stdout', (t) => {
@@ -140,11 +153,14 @@ test('an unreadable entry file exits 1 and writes or overwrites nothing', { skip
 });
 
 test('without --quiet the tree and headings are still printed', (t) => {
-  const result = runCli(t, [fixture('tree', 'App.jsx'), '--json-only']);
+  const result = runCli(t, [fixture('tree', 'App.jsx')]);
   assert.ok(result.stdout.startsWith('Analyzing component structure...\n'));
   assert.match(result.stdout, /^- App\n {2}-> TodoList\n {2}-> Counter\n/m);
   assert.match(result.stdout, /Component Data \(JSON\):/);
-  assert.deepEqual(names(extractJson(result.stdout)), ['App', 'TodoList', 'TodoItem', 'Counter']);
+  // The graph step prints its own lines after the JSON, so the document ends at the first line that is exactly "}".
+  const start = result.stdout.indexOf('\n{\n') + 1;
+  const end = result.stdout.indexOf('\n}\n', start) + 3;
+  assert.deepEqual(names(JSON.parse(result.stdout.slice(start, end))), ['App', 'TodoList', 'TodoItem', 'Counter']);
 });
 
 test('an import cycle terminates and visits each file once', (t) => {
