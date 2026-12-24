@@ -110,8 +110,8 @@ already on the current path is reported as a cycle and the edge is kept.
 
 Run with `--debug` to see how each import resolves and which imports a file had.
 
-- `Graphviz is not installed`: install Graphviz (see Requirements). The CLI still writes the DOT file and prints a command to convert it to SVG when `--quiet` is off.
-- `Circular import detected: <file>`: a file imports, directly or through others, a file already on the current traversal path. The edge remains visible and the file is parsed once. With `--components-only`, the same warning also appears for shared children.
+- `Graphviz is not installed`: install Graphviz (see [Quick start](../README.md#quick-start)). The CLI still writes the DOT file and prints a command to convert it to SVG when `--quiet` is off.
+- `Circular import detected: <file>`: a file imports, directly or through others, a file already on the current traversal path. The edge remains visible and the file is parsed once.
 - `Error parsing file <path>` and `Parse error in <file>`: Babel could not parse that file. It appears as a red-outlined box in the graph and the run exits 2; every other file is still processed.
 - `Graphviz failed` and `The picture is incomplete`: Graphviz could not draw the graph, often because it is too large. The run exits 3 and removes any partial SVG; the DOT file is complete. Try a smaller entry file, or leave out `--imports`, `--packages` and `--props`.
 - `Could not resolve component '<Name>'`: the import for that JSX element did not resolve to a file (see "What it does not do"). Components from packages are not warned about. Run with `--debug` to see how each import was resolved and which imports were available.
